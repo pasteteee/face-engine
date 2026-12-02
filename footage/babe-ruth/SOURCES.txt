@@ -1,0 +1,46 @@
+﻿Babe Ruth newsreel footage - sources
+Collected 2026-12-02 from the US National Archives Catalog.
+Series: Outtakes from Motion Picture Newsreels of the Universal Newsreel Library (Collection UN: MCA/Universal Pictures Collection).
+Note: archive.org has no Ruth 1947/1948 Universal Newsreel item; the edited releases (Vol. 20 Rel. 34, 1947-04-28, NAID 234273050; Vol. 21 Rel. 152, 1948-06-14, NAID 234273168) describe the Ruth stories but are not digitized online.
+
+File (original): original\1947-04-27_babe-ruth-day_UN-UN-5531x3_5_7.mp4  (121 MB)
+File (repo footage/babe-ruth/): 1947-04-27_babe-ruth-day_UN-UN-5531x3_5_7.mp4  (74.4 MB)
+Item title: Greek King / Twin Colts Born, An American First / Babe Ruth Day (UN-UN-5531x3/5/7)
+Page URL: https://catalog.archives.gov/id/353749018
+Direct file URL: https://catalog.archives.gov/medialz/mopix/un/OUTTAKES/un-un-5531x3_5_7.mp4
+Rights: Use restriction (NARA): "Restricted - Possibly" / Copyright -- "Some or all of this material may be restricted by copyright or other intellectual property rights restrictions." Access: Unrestricted.
+Duration: 09:25   Resolution: 720x540
+
+File (original): original\1947_babe-ruth-day_UN-UN-5546x1_4.mp4  (128.8 MB)
+File (repo footage/babe-ruth/): 1947_babe-ruth-day_UN-UN-5546x1_4_part0.mp4  (52.1 MB)
+File (repo footage/babe-ruth/): 1947_babe-ruth-day_UN-UN-5546x1_4_part1.mp4  (46.5 MB)
+Item title: Babe Ruth Day / Italian President at Cassine (UN-UN-5546x1/4)
+Page URL: https://catalog.archives.gov/id/353749054
+Direct file URL: https://catalog.archives.gov/medialz/mopix/un/OUTTAKES/un-un-5546x1_4.mp4
+Rights: Use restriction (NARA): "Restricted - Possibly" / Copyright -- "Some or all of this material may be restricted by copyright or other intellectual property rights restrictions." Access: Unrestricted.
+Duration: 11:00   Resolution: 720x540
+
+File (original): original\1947_babe-ruth-day_UN-UN-5546x2.mp4  (83.8 MB)
+File (repo footage/babe-ruth/): 1947_babe-ruth-day_UN-UN-5546x2.mp4  (83.8 MB)
+Item title: Babe Ruth Day (UN-UN-5546x2)
+Page URL: https://catalog.archives.gov/id/353749056
+Direct file URL: https://catalog.archives.gov/medialz/mopix/un/OUTTAKES/un-un-5546x2.mp4
+Rights: Use restriction (NARA): "Restricted - Possibly" / Copyright -- "Some or all of this material may be restricted by copyright or other intellectual property rights restrictions." Access: Unrestricted.
+Duration: 07:07   Resolution: 720x540
+
+File (original): original\1947_babe-ruth-day_UN-UN-5546x3.mp4  (62.3 MB)
+File (repo footage/babe-ruth/): 1947_babe-ruth-day_UN-UN-5546x3.mp4  (62.3 MB)
+Item title: Babe Ruth Day (UN-UN-5546x3)
+Page URL: https://catalog.archives.gov/id/353749058
+Direct file URL: https://catalog.archives.gov/medialz/mopix/un/OUTTAKES/un-un-5546x3.mp4
+Rights: Use restriction (NARA): "Restricted - Possibly" / Copyright -- "Some or all of this material may be restricted by copyright or other intellectual property rights restrictions." Access: Unrestricted.
+Duration: 05:17   Resolution: 720x540
+
+File (original): original\1948_babe-ruth_UN-UN-5914x3_4_6_7.mp4  (90.5 MB)
+File (repo footage/babe-ruth/): 1948_babe-ruth_UN-UN-5914x3_4_6_7.mp4  (90.5 MB)
+Item title: Prince Bertil of Sweden / Babe Ruth / Robot Plane / General Molina in U.S. (UN-UN-5914x3/4/6/7)
+Page URL: https://catalog.archives.gov/id/400241472
+Direct file URL: https://catalog.archives.gov/medialz/mopix/un/OUTTAKES/Batch0002/un-un-5914x3_4_6_7.mp4
+Rights: Use restriction (NARA): "Restricted - Possibly" / Copyright -- "Some or all of this material may be restricted by copyright or other intellectual property rights restrictions." Access: Unrestricted.
+Duration: 06:55   Resolution: 720x540
+
