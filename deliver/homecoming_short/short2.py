@@ -23,13 +23,13 @@ def back(x):  # overshoot ease
 
 TX = {
  'en': dict(hook=['THIS ISN\'T', 'A SMILE'], sec={'real': 'REAL JOY', 'posed': 'POSED SMILE', 'cam': 'THE CAMERA PROBLEM'},
-   badge='UNDER OATH', src='DVIDS · PUBLIC DOMAIN · FACE-ENGINE ANALYSIS', slow='SLOW MOTION',
+   badge='UNDER OATH', src='SOURCE: DVIDS · PUBLIC DOMAIN', slow='SLOW MOTION',
    st_last=('+2 s', 'SMILE ARRIVES LAST'), st_half=('0.5 s', 'MOUTH TO FULL SMILE'), st_17=('17%', 'FACE VISIBLE · REUNION'),
    st_99=('99%', 'FACE VISIBLE · PHOTO'), order=[('POSED', 'MOUTH → EYES', GREY), ('REAL', 'EYES → MOUTH', AMBER)],
    end=['WATCH', 'THE EYES'], lab={'cheek': 'CHEEKS', 'eye': 'EYES', 'mouth': 'MOUTH'},
    key=r'^(eyes?|cheeks|smile|smiling|last|seconds?|half|polite|real|joy|first|seventeen|ninety-nine|shut|mouth|camera|not|shouts|slow|fast|craziest)\b'),
  'ru': dict(hook=['ЭТО НЕ', 'УЛЫБКА'], sec={'real': 'НАСТОЯЩАЯ РАДОСТЬ', 'posed': 'УЛЫБКА НА КАМЕРУ', 'cam': 'ПРОБЛЕМА КАМЕРЫ'},
-   badge='UNDER OATH', src='DVIDS · PUBLIC DOMAIN · АНАЛИЗ FACE-ENGINE', slow='ЗАМЕДЛЕНИЕ',
+   badge='UNDER OATH', src='ИСТОЧНИК: DVIDS · PUBLIC DOMAIN', slow='ЗАМЕДЛЕНИЕ',
    st_last=('+2 с', 'УЛЫБКА ПОСЛЕДНЕЙ'), st_half=('0,5 с', 'РОТ ДО ПОЛНОЙ УЛЫБКИ'), st_17=('17%', 'ЛИЦО ВИДНО · ВСТРЕЧА'),
    st_99=('99%', 'ЛИЦО ВИДНО · ФОТО'), order=[('ПОЗА', 'РОТ → ГЛАЗА', GREY), ('НАСТОЯЩАЯ', 'ГЛАЗА → РОТ', AMBER)],
    end=['СМОТРИ', 'НА ГЛАЗА'], lab={'cheek': 'ЩЁКИ', 'eye': 'ГЛАЗА', 'mouth': 'РОТ'},
