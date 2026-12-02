@@ -1,0 +1,434 @@
+[
+ {
+  "id": "n1",
+  "lang": "en",
+  "k": 0,
+  "text": "Babe Ruth.",
+  "kind": "end",
+  "last": false,
+  "rate": "-4%"
+ },
+ {
+  "id": "n1",
+  "lang": "en",
+  "k": 1,
+  "text": "1947.",
+  "kind": "end",
+  "last": false,
+  "rate": "-4%"
+ },
+ {
+  "id": "n1",
+  "lang": "en",
+  "k": 2,
+  "text": "Fifty-eight thousand fans knew he was dying.",
+  "kind": "end",
+  "last": false,
+  "rate": "+8%"
+ },
+ {
+  "id": "n1",
+  "lang": "en",
+  "k": 3,
+  "text": "His family said nobody told him.",
+  "kind": "end",
+  "last": true,
+  "rate": "+8%"
+ },
+ {
+  "id": "n1",
+  "lang": "ru",
+  "k": 0,
+  "text": "Бейб Рут, сорок седьмой год.",
+  "kind": "end",
+  "last": false,
+  "rate": "+10%"
+ },
+ {
+  "id": "n1",
+  "lang": "ru",
+  "k": 1,
+  "text": "Пятьдесят восемь тысяч фанатов знали, что он умирает.",
+  "kind": "end",
+  "last": false,
+  "rate": "+10%"
+ },
+ {
+  "id": "n1",
+  "lang": "ru",
+  "k": 2,
+  "text": "А ему, по словам семьи, так и не сказали.",
+  "kind": "end",
+  "last": true,
+  "rate": "+10%"
+ },
+ {
+  "id": "n2",
+  "lang": "en",
+  "k": 0,
+  "text": "So we ran his face and voice through our engine.",
+  "kind": "end",
+  "last": true,
+  "rate": "+8%"
+ },
+ {
+  "id": "n2",
+  "lang": "ru",
+  "k": 0,
+  "text": "Мы прогнали его лицо и голос через наш движок.",
+  "kind": "end",
+  "last": true,
+  "rate": "+10%"
+ },
+ {
+  "id": "n3",
+  "lang": "en",
+  "k": 0,
+  "text": "Three people spoke into these microphones before him.",
+  "kind": "end",
+  "last": false,
+  "rate": "+8%"
+ },
+ {
+  "id": "n3",
+  "lang": "en",
+  "k": 1,
+  "text": "Eighty percent clear voice.",
+  "kind": "end",
+  "last": false,
+  "rate": "-4%"
+ },
+ {
+  "id": "n3",
+  "lang": "en",
+  "k": 2,
+  "text": "Ruth",
+  "kind": "sus",
+  "last": false,
+  "rate": "-4%"
+ },
+ {
+  "id": "n3",
+  "lang": "en",
+  "k": 3,
+  "text": "forty-four.",
+  "kind": "end",
+  "last": true,
+  "rate": "-4%"
+ },
+ {
+  "id": "n3",
+  "lang": "ru",
+  "k": 0,
+  "text": "До него в эти микрофоны говорили трое.",
+  "kind": "end",
+  "last": false,
+  "rate": "+10%"
+ },
+ {
+  "id": "n3",
+  "lang": "ru",
+  "k": 1,
+  "text": "У них восемьдесят процентов чистого голоса.",
+  "kind": "end",
+  "last": false,
+  "rate": "+10%"
+ },
+ {
+  "id": "n3",
+  "lang": "ru",
+  "k": 2,
+  "text": "У Рута",
+  "kind": "sus",
+  "last": false,
+  "rate": "-2%"
+ },
+ {
+  "id": "n3",
+  "lang": "ru",
+  "k": 3,
+  "text": "сорок четыре.",
+  "kind": "end",
+  "last": true,
+  "rate": "-2%"
+ },
+ {
+  "id": "n4",
+  "lang": "en",
+  "k": 0,
+  "text": "The rest is breath and rasp.",
+  "kind": "end",
+  "last": false,
+  "rate": "+8%"
+ },
+ {
+  "id": "n4",
+  "lang": "en",
+  "k": 1,
+  "text": "And it fades while he talks.",
+  "kind": "end",
+  "last": true,
+  "rate": "+8%"
+ },
+ {
+  "id": "n4",
+  "lang": "ru",
+  "k": 0,
+  "text": "Остальное — дыхание и хрип.",
+  "kind": "end",
+  "last": false,
+  "rate": "+10%"
+ },
+ {
+  "id": "n4",
+  "lang": "ru",
+  "k": 1,
+  "text": "И голос тает прямо по ходу речи.",
+  "kind": "end",
+  "last": true,
+  "rate": "+10%"
+ },
+ {
+  "id": "n5",
+  "lang": "en",
+  "k": 0,
+  "text": "Now his eyes.",
+  "kind": "end",
+  "last": false,
+  "rate": "-4%"
+ },
+ {
+  "id": "n5",
+  "lang": "en",
+  "k": 1,
+  "text": "At first, he keeps looking away.",
+  "kind": "end",
+  "last": true,
+  "rate": "+8%"
+ },
+ {
+  "id": "n5",
+  "lang": "ru",
+  "k": 0,
+  "text": "Теперь глаза.",
+  "kind": "end",
+  "last": false,
+  "rate": "-2%"
+ },
+ {
+  "id": "n5",
+  "lang": "ru",
+  "k": 1,
+  "text": "Сначала он всё время отводит взгляд.",
+  "kind": "end",
+  "last": true,
+  "rate": "+10%"
+ },
+ {
+  "id": "n6",
+  "lang": "en",
+  "k": 0,
+  "text": "Then he starts talking about kids",
+  "kind": "sus",
+  "last": false,
+  "rate": "+8%"
+ },
+ {
+  "id": "n6",
+  "lang": "en",
+  "k": 1,
+  "text": "and his eyes lock on.",
+  "kind": "end",
+  "last": true,
+  "rate": "+8%"
+ },
+ {
+  "id": "n6",
+  "lang": "ru",
+  "k": 0,
+  "text": "А потом начинает говорить о детях",
+  "kind": "sus",
+  "last": false,
+  "rate": "+10%"
+ },
+ {
+  "id": "n6",
+  "lang": "ru",
+  "k": 1,
+  "text": "и взгляд замирает.",
+  "kind": "end",
+  "last": true,
+  "rate": "-2%"
+ },
+ {
+  "id": "n7",
+  "lang": "en",
+  "k": 0,
+  "text": "Sadness score?",
+  "kind": "end",
+  "last": false,
+  "rate": "-4%"
+ },
+ {
+  "id": "n7",
+  "lang": "en",
+  "k": 1,
+  "text": "Almost zero.",
+  "kind": "end",
+  "last": false,
+  "rate": "-4%"
+ },
+ {
+  "id": "n7",
+  "lang": "en",
+  "k": 2,
+  "text": "His body was failing.",
+  "kind": "end",
+  "last": false,
+  "rate": "-4%"
+ },
+ {
+  "id": "n7",
+  "lang": "en",
+  "k": 3,
+  "text": "His face showed control, not grief.",
+  "kind": "end",
+  "last": true,
+  "rate": "+8%"
+ },
+ {
+  "id": "n7",
+  "lang": "ru",
+  "k": 0,
+  "text": "Печаль?",
+  "kind": "end",
+  "last": false,
+  "rate": "-2%"
+ },
+ {
+  "id": "n7",
+  "lang": "ru",
+  "k": 1,
+  "text": "Почти ноль.",
+  "kind": "end",
+  "last": false,
+  "rate": "-2%"
+ },
+ {
+  "id": "n7",
+  "lang": "ru",
+  "k": 2,
+  "text": "Тело сдавало.",
+  "kind": "end",
+  "last": false,
+  "rate": "-2%"
+ },
+ {
+  "id": "n7",
+  "lang": "ru",
+  "k": 3,
+  "text": "А лицо держалось.",
+  "kind": "end",
+  "last": false,
+  "rate": "-2%"
+ },
+ {
+  "id": "n7",
+  "lang": "ru",
+  "k": 4,
+  "text": "Это контроль, а не горе.",
+  "kind": "end",
+  "last": true,
+  "rate": "+10%"
+ },
+ {
+  "id": "n8",
+  "lang": "en",
+  "k": 0,
+  "text": "So next time someone smiles through something hard",
+  "kind": "sus",
+  "last": false,
+  "rate": "+8%"
+ },
+ {
+  "id": "n8",
+  "lang": "en",
+  "k": 1,
+  "text": "listen to their voice.",
+  "kind": "end",
+  "last": true,
+  "rate": "-4%"
+ },
+ {
+  "id": "n8",
+  "lang": "ru",
+  "k": 0,
+  "text": "Так что если кто-то улыбается через силу",
+  "kind": "sus",
+  "last": false,
+  "rate": "+10%"
+ },
+ {
+  "id": "n8",
+  "lang": "ru",
+  "k": 1,
+  "text": "слушайте голос, а не улыбку.",
+  "kind": "end",
+  "last": true,
+  "rate": "+10%"
+ },
+ {
+  "id": "n9",
+  "lang": "en",
+  "k": 0,
+  "text": "He died the next year.",
+  "kind": "end",
+  "last": false,
+  "rate": "+8%"
+ },
+ {
+  "id": "n9",
+  "lang": "en",
+  "k": 1,
+  "text": "His last big speech",
+  "kind": "sus",
+  "last": false,
+  "rate": "-4%"
+ },
+ {
+  "id": "n9",
+  "lang": "en",
+  "k": 2,
+  "text": "was about the kids.",
+  "kind": "end",
+  "last": true,
+  "rate": "-14%"
+ },
+ {
+  "id": "n9",
+  "lang": "ru",
+  "k": 0,
+  "text": "Через год его не стало.",
+  "kind": "end",
+  "last": false,
+  "rate": "+10%"
+ },
+ {
+  "id": "n9",
+  "lang": "ru",
+  "k": 1,
+  "text": "Свою последнюю большую речь",
+  "kind": "sus",
+  "last": false,
+  "rate": "-2%"
+ },
+ {
+  "id": "n9",
+  "lang": "ru",
+  "k": 2,
+  "text": "он посвятил детям.",
+  "kind": "end",
+  "last": true,
+  "rate": "-12%"
+ }
+]
