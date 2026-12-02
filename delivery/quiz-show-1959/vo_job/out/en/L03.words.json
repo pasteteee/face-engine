@@ -1,0 +1,42 @@
+[
+{
+"w": "A",
+"start": 0.1,
+"end": 0.265
+},
+{
+"w": "contestant",
+"start": 0.277,
+"end": 0.749
+},
+{
+"w": "later",
+"start": 0.76,
+"end": 1.032
+},
+{
+"w": "showed",
+"start": 1.043,
+"end": 1.35
+},
+{
+"w": "Congress",
+"start": 1.362,
+"end": 1.822
+},
+{
+"w": "his",
+"start": 1.833,
+"end": 1.951
+},
+{
+"w": "stage",
+"start": 1.963,
+"end": 2.341
+},
+{
+"w": "directions",
+"start": 2.352,
+"end": 2.954
+}
+]
