@@ -1,0 +1,8 @@
+A1 dvids_338685 1.0 21 crop=420:406:300:0
+A2 dvids_338685 13 23 crop=400:406:0:0
+B1 dvids_194159 150 36 null
+B2 dvids_194159 278 68 crop=400:406:320:0
+C dvids_746401 36 7 crop=360:330:400:180
+D dvids_949591 57 15 null
+E dvids_844970 7 6 null
+E2 dvids_844970 95 8 null

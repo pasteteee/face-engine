@@ -1,0 +1,21 @@
+L1|A few seconds ago, this man's son walked in, home from deployment. Look at his face. It's not a smile.
+L2|Watch his eyes. They squeeze shut before the big smile arrives.
+L3|Everyone knows the rule: a real smile reaches the eyes. Scientists call that eye crease the Duchenne marker.
+L4|But in 2009, researchers showed it can be faked. Posed smiles produced the crease too.
+L5|So we measured something harder to fake. Not what the face does. When it does it.
+L6|First, a control. Minutes after her reunion, this girl smiles for the camera.
+L7|Her mouth goes from rest to a full smile in half a second. Her cheeks follow later, and only get half as high.
+L8|Fast mouth, lagging eyes. Lab studies link that shape to deliberate smiles. Here it's a polite smile, not a fake one.
+L9|Now the father. His son walks in.
+L10|Seconds after the hug, he turns to the room. First his cheeks lift. Then his eyes squeeze shut. Then he shouts.
+L11|The actual smile arrives last. Two seconds after the eyes.
+L12|In this face: eyes first, mouth last. The reverse of the posed smile.
+L13|This soldier, hugging his son: eyes shut tight, cheeks up. His mouth barely moves.
+L14|And this is the girl from the limo, at the moment of the reunion. Smiling and crying at the same time.
+L15|Psychologists call this a dimorphous expression. Tears of joy may help the body come down from a feeling that's too big.
+L16|Now the part we didn't expect. During the reunion, our engine could read her face in seventeen percent of frames.
+L17|During the photo? Ninety-nine.
+L18|Real joy hides. In a shoulder, a hat, a hug. It doesn't face the camera.
+L19|What we can't say: that a fast smile is a fake one. These are a few families, filmed on the move. A pattern, not proof.
+L20|So, can you fake the happiest face? The crease, yes. The order, the timing and the hiding, much harder.
+L21|Now imagine the same test on faces with every reason to perform. That's what we measure here.
