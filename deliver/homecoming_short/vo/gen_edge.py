@@ -24,4 +24,4 @@ async def main():
         for line in open(f'lines_{lang}.txt', encoding='utf-8'):
             if line.strip():
                 sid, text = line.strip().split('|', 1); await one(lang, sid, text)
-asyncio.run(main())
+if __name__ == "__main__": asyncio.run(main())

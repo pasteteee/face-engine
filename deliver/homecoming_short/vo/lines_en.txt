@@ -4,5 +4,5 @@ S3|And the big smile? It shows up last. Two whole seconds later.
 S4|Now, a smile for the camera. Her mouth snaps up in half a second. The cheeks lag behind... and only rise halfway.
 S5|Fast mouth, slow eyes. That's a polite smile. Real joy runs the other way. Eyes first.
 S6|This soldier, hugging his son? Eyes shut tight. His mouth barely moves.
-S7|And here's the craziest part. During her real reunion, our engine could see her face in only seventeen percent of frames. During the photo? Ninety-nine.
+S7|And here's the craziest part. During her real reunion, her face is visible in only seventeen percent of frames. During the photo? Ninety-nine.
 S8|Real joy doesn't look at the camera. So next time someone smiles at you... watch the eyes.
