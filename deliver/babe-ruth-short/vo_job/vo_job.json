@@ -66,16 +66,34 @@
   "id": "n2",
   "lang": "en",
   "k": 0,
-  "text": "So we ran his face and voice through our engine.",
+  "text": "But listen to his voice.",
+  "kind": "end",
+  "last": false,
+  "rate": "+8%"
+ },
+ {
+  "id": "n2",
+  "lang": "en",
+  "k": 1,
+  "text": "Then watch his eyes.",
   "kind": "end",
   "last": true,
-  "rate": "+8%"
+  "rate": "-4%"
  },
  {
   "id": "n2",
   "lang": "ru",
   "k": 0,
-  "text": "Мы прогнали его лицо и голос через наш движок.",
+  "text": "Но послушайте его голос.",
+  "kind": "end",
+  "last": false,
+  "rate": "-2%"
+ },
+ {
+  "id": "n2",
+  "lang": "ru",
+  "k": 1,
+  "text": "А потом посмотрите на глаза.",
   "kind": "end",
   "last": true,
   "rate": "+10%"
