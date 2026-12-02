@@ -1,0 +1,8 @@
+S1|This man is not smiling. Watch his eyes.
+S2|His son just came home from deployment. First, his cheeks lift. Then his eyes squeeze shut. Then he shouts.
+S3|And the big smile? It shows up last. Two whole seconds later.
+S4|Now, a smile for the camera. Her mouth snaps up in half a second. The cheeks lag behind... and only rise halfway.
+S5|Fast mouth, slow eyes. That's a polite smile. Real joy runs the other way. Eyes first.
+S6|This soldier, hugging his son? Eyes shut tight. His mouth barely moves.
+S7|And here's the craziest part. During her real reunion, our engine could see her face in only seventeen percent of frames. During the photo? Ninety-nine.
+S8|Real joy doesn't look at the camera. So next time someone smiles at you... watch the eyes.
