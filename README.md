@@ -32,6 +32,10 @@ Give the model `runs/clip/report.md` together with `prompts/analyst.md` as its s
 | Eyes & head | blinks and blink rate, blink bursts, gaze aversion with direction, head turn/tilt, nods, head shakes | blendshapes + eye aspect ratio + head matrix |
 | Body | hand-to-face touch with region (mouth, nose, eyes, chin, cheek, forehead), arms crossed, shoulder raise, gesture energy, finger fidget, hand freezes | pose + hand landmarks |
 | Lips | when the lips are talking (works with no audio), mouth-shape track (8 visemes), syllable estimate, **phrase check**: rank candidate phrases by how well they fit the mouth movement, with per-word timing | articulatory trajectory (opening, rounding, width, closure) matched by DTW |
+| Body | lean toward/away from camera (head vs shoulders, zoom-proof), body turn, posture shifts, one-shoulder shrug, quick shrug; ignored around camera cuts | pose landmarks (`fengine/body.py`) |
+| Hands, more | palm facing up / toward camera ("palms up" gesture), hand-to-face distance | hand landmarks, palm normal |
+| Voice | pitch and loudness vs the person's own baseline, silence before they start talking; counted only while their own lips move | audio track, autocorrelation pitch (`fengine/voice.py`) |
+| Prediction | "about to speak" (lips part while quiet, 1.5 s horizon) and "hand to face" (fast approach, 1 s horizon), each checked against what happened next in the same clip, with precision, recall, lead time and the blind-guess rate | `fengine/predict.py` |
 | Phone | phone visible, looking at it, taps, double taps, long press, scroll, swipe, pinch/spread, typing bursts (tap count, rate, keyboard zone, two thumbs) | phone detector + finger landmarks, plus optical flow inside the screen when fingers can't be tracked |
 
 Every continuous signal becomes a z-score against the person's own baseline window (default: first 25% of the
@@ -57,6 +61,9 @@ numbers unreliable, and the report says so. Nothing here detects lies: nonverbal
 - `fengine/extract.py` video → `tracks.npz` (face mesh, blendshapes, head matrix, hands, pose, phone box, screen flow)
 - `fengine/signals.py` per-frame signals; `fengine/events.py` baseline, events, hotspots
 - `fengine/lips.py` speech activity, visemes, phrase check; `fengine/hands.py` finger and phone actions
+- `fengine/body.py` torso, shrugs, palms, shot-cut guard; `fengine/voice.py` pitch/loudness/silences;
+  `fengine/predict.py` short-horizon predictions that score themselves
 - `fengine/report.py` evidence pack; `prompts/analyst.md` system prompt for the reading model
 - `demo/render_test.py` the test video (`delivery/engine-test/`)
+- `demo/render_shorts.py` 9:16 Shorts showing the engine on NASA footage (`delivery/shorts/`)
 - `tests/` `python -m pytest -q tests`

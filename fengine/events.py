@@ -13,7 +13,9 @@ import numpy as np
 CONTINUOUS = ["blink", "gaze_x", "gaze_y", "head_yaw", "head_pitch", "head_roll", "smile", "duchenne",
               "smile_asym", "brow_raise", "brow_inner", "brow_furrow", "lip_press", "lip_corner_down",
               "chin_raise", "nose_wrinkle", "lip_stretch", "eye_wide", "eye_squint", "jaw_open",
-              "gesture_energy", "fidget", "shoulder_raise"]
+              "gesture_energy", "fidget", "shoulder_raise",
+              # body and voice (fengine.body / fengine.voice); missing ones get a neutral baseline
+              "lean", "torso_yaw", "shoulder_asym", "pitch_hz", "voice_db"]
 
 
 @dataclass
@@ -72,6 +74,9 @@ def fit_baseline(S: dict, t0: float | None = None, t1: float | None = None) -> B
     sel = (t >= t0) & (t <= t1)
     med, mad = {}, {}
     for n in CONTINUOUS:
+        if n not in S:
+            med[n], mad[n] = 0.0, 1.0
+            continue
         x = S[n][sel]
         x = x[~np.isnan(x)]
         if len(x) < 5:
@@ -80,7 +85,8 @@ def fit_baseline(S: dict, t0: float | None = None, t1: float | None = None) -> B
         m = float(np.median(x))
         s = float(np.median(np.abs(x - m)) * 1.4826)
         # floor the spread so near-constant signals don't explode
-        floor = {"head_yaw": 2.0, "head_pitch": 2.0, "head_roll": 1.5}.get(n, 0.03)
+        floor = {"head_yaw": 2.0, "head_pitch": 2.0, "head_roll": 1.5, "torso_yaw": 4.0,
+                 "pitch_hz": 8.0, "voice_db": 2.0}.get(n, 0.03)
         med[n], mad[n] = m, max(s, floor)
     blinks = [e for e in detect_blinks(S) if t0 <= e.t0 <= t1]
     rate = len(blinks) / max(1e-6, (t1 - t0)) * 60
@@ -219,7 +225,9 @@ def detect_events(S: dict, base: Baseline, z_thr: float = 3.0, min_dur: float = 
 # which events count towards a "hotspot" (cluster of changes) - tension / load related
 CLUSTER_KINDS = {"brow_furrow", "lip_press", "lip_corner_down", "chin_raise", "lip_stretch", "eye_squint",
                  "brow_inner", "smile_asym", "nose_wrinkle", "gaze_away", "face_touch", "head_shake",
-                 "fidget", "shoulder_raise", "arms_crossed", "blink_burst", "speech_pause"}
+                 "fidget", "shoulder_raise", "arms_crossed", "blink_burst", "speech_pause",
+                 "lean_back", "body_turn", "posture_shift", "shoulder_shrug_one", "shrug", "palms_up",
+                 "pitch_up", "voice_quieter", "answer_delay"}
 
 
 def blink_bursts(S: dict, base: Baseline, win: float = 4.0) -> list[Event]:
