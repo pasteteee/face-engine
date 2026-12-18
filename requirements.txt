@@ -1,0 +1,7 @@
+mediapipe>=0.10.20
+opencv-python-headless>=4.9
+numpy>=1.26
+scipy>=1.11
+cmudict>=1.0
+# optional: audio transcript to line up behaviour with words
+faster-whisper>=1.0
