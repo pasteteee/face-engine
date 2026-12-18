@@ -312,10 +312,10 @@ def screen_actions(S: dict, stroke_amp: float = 0.9) -> list[Event]:
     for g in group(taps, 0.8):
         low = float(np.mean([bot[i] >= top[i] for i in g]))
         dur = t[g[-1]] - t[g[0]]
-        if len(g) >= 4 and low >= 0.5:
+        if len(g) >= 5 and low >= 0.5:
             ev.append(Event("typing", float(t[g[0]]), float(t[g[-1]]), float(len(g)),
                             {"source": "screen_motion", "taps": len(g),
-                             "taps_per_s": round(len(g) / max(dur, 0.1), 1), "keyboard_zone_share": round(low, 2),
+                             "taps_per_s": round(float(len(g) / max(float(dur), 0.1)), 1), "keyboard_zone_share": round(low, 2),
                              "two_thumbs": None, "hands": []}))
         else:
             for i in g:

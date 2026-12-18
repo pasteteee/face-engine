@@ -180,7 +180,7 @@ def to_markdown(R: dict, title: str = "") -> str:
         lines.append("actions: " + ", ".join(f"{EVENT_TEXT.get(k, k)} x{v}" for k, v in sorted(c.items())))
         for e in ph["typing"]:
             lines.append(f"- typing {_fmt_t(e.t0)}-{_fmt_t(e.t1)}: {e.detail['taps']} taps, "
-                         f"{'two thumbs' if e.detail['two_thumbs'] else 'one hand'}, "
+                         f"{ {True: 'two thumbs', False: 'one hand', None: 'from screen motion'}[e.detail['two_thumbs']] }, "
                          f"keyboard-zone share {e.detail['keyboard_zone_share']}")
     lines += ["", "## How to read this",
               "Compare with baseline, never with other people. One signal means nothing; look for clusters "
