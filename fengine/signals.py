@@ -241,4 +241,12 @@ SIGNAL_INFO = {
     "gesture_energy": ("Hand movement", "wrist speed, shoulder-widths per s", "sw/s"),
     "fidget": ("Finger fidget", "finger motion while wrist is still", "sw/s"),
     "shoulder_raise": ("Shoulders up", "ear-shoulder gap (higher = raised)", "rel"),
+    "lean": ("Lean toward camera", "log(face height / shoulder width); + = head forward of shoulders", "log"),
+    "torso_yaw": ("Body turn", "shoulder depth difference as an angle", "deg"),
+    "shoulder_asym": ("Shoulder tilt", "left minus right shoulder height, + = left higher", "sw"),
+    "palm_up": ("Palm up", "+1 = a palm faces straight up", "-1..1"),
+    "palm_toward": ("Palm to camera", "+1 = a palm faces the camera", "-1..1"),
+    "hand_face_dist": ("Hand-face distance", "closest hand point to face centre", "face heights"),
+    "pitch_hz": ("Voice pitch", "fundamental frequency while the subject talks", "Hz"),
+    "voice_db": ("Voice loudness", "frame level while the subject talks", "dBFS"),
 }

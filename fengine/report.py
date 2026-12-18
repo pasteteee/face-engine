@@ -11,14 +11,17 @@ import os
 
 import numpy as np
 
+from . import body as BD
 from . import events as E
 from . import hands as HN
 from . import lips as L
+from . import predict as PR
 from . import signals as SG
+from . import voice as VC
 
 TIMELINE_SIGNALS = ["blink_rate", "gaze_off", "head_yaw", "head_pitch", "smile", "duchenne", "brow_raise",
                     "brow_furrow", "lip_press", "lip_corner_down", "face_touch", "gesture_energy", "fidget",
-                    "speech"]
+                    "speech", "lean", "torso_yaw", "palm_up", "pitch_hz", "voice_db"]
 
 
 def quality(S: dict) -> dict:
@@ -46,14 +49,26 @@ def quality(S: dict) -> dict:
             "notes": notes}
 
 
-def analyse(d: dict, baseline: tuple[float, float] | None = None, transcript: list | None = None) -> dict:
+def analyse(d: dict, baseline: tuple[float, float] | None = None, transcript: list | None = None,
+            audio: bool = True) -> dict:
     S = SG.compute(d)
     t = S["t"]
+    BD.compute_body(d, S)
+    act = L.speech_activity(S)
+    S["speech"] = act
+    if audio:
+        VC.compute_voice(d, S)
+    else:
+        _no_voice(S)
+    # the audio may carry other voices: keep pitch/loudness only while the subject's lips move
+    own = act > 0.25
+    for k in ("pitch_hz", "voice_db"):
+        S[k] = np.where(own, S[k], np.nan)
     base = E.fit_baseline(S, *(baseline or (None, None)))
     evs = E.detect_events(S, base)            # also adds S["gaze_off"]
     evs += E.blink_bursts(S, base)
-    act = L.speech_activity(S)
-    S["speech"] = act
+    evs += BD.detect_body_events(S, base)
+    evs += VC.detect_voice_events(S, base, act)
     S["blink_rate"] = E.blink_rate_series(S)
     segs = L.speech_segments(S, act)
     # pauses inside talk: a long gap between two speech segments
@@ -71,6 +86,7 @@ def analyse(d: dict, baseline: tuple[float, float] | None = None, transcript: li
     evs += ph["actions"] + ph["typing"]
     evs.sort(key=lambda e: e.t0)
     hots = E.hotspots(evs)
+    pred = PR.run(S, act)
 
     # 1-second timeline
     tl = []
@@ -86,7 +102,17 @@ def analyse(d: dict, baseline: tuple[float, float] | None = None, transcript: li
         tl.append(row)
 
     return {"S": S, "P": P, "base": base, "events": evs, "hotspots": hots, "speech": speech,
-            "phone": ph, "timeline": tl, "quality": quality(S), "transcript": transcript or []}
+            "phone": ph, "timeline": tl, "quality": quality(S), "transcript": transcript or [],
+            "predictions": pred}
+
+
+def _no_voice(S: dict):
+    n = len(S["t"])
+    S["voice_db"] = np.full(n, np.nan)
+    S["pitch_hz"] = np.full(n, np.nan)
+    S["voiced"] = np.zeros(n)
+    S["sound"] = np.zeros(n)
+    S["_has_audio"] = False
 
 
 def _fmt_t(x):
@@ -105,6 +131,11 @@ EVENT_TEXT = {
     "blink_burst": "blink burst", "speech_pause": "pause in speech", "tap": "tap", "double_tap": "double tap",
     "long_press": "long press", "scroll": "scroll", "swipe": "swipe", "pinch": "pinch", "spread": "spread",
     "typing": "typing",
+    "lean_in": "leans in", "lean_back": "leans back", "body_turn": "turns body away",
+    "posture_shift": "shifts posture", "shoulder_shrug_one": "one-shoulder shrug", "shrug": "shrug",
+    "palms_up": "palms up", "pitch_up": "voice pitch up", "voice_louder": "voice louder",
+    "voice_quieter": "voice quieter", "answer_delay": "silence before talking",
+    "predict_speak": "predicted: about to speak", "predict_touch": "predicted: hand to face",
 }
 
 
@@ -153,6 +184,8 @@ def to_markdown(R: dict, title: str = "") -> str:
             extra = f" ({e.detail['region']})"
         elif "direction" in e.detail:
             extra = f" ({e.detail['direction']})"
+        elif "side" in e.detail:
+            extra = f" ({e.detail['side']})"
         elif e.kind == "typing":
             extra = f" ({e.detail['taps']} taps, {e.detail['taps_per_s']}/s)"
         lines.append(f"{_fmt_t(e.t0)} {EVENT_TEXT.get(e.kind, e.kind)}{extra} {e.strength:.1f}")
@@ -168,6 +201,21 @@ def to_markdown(R: dict, title: str = "") -> str:
             said = _said(R, s["t0"], s["t1"])
             lines.append(f"- {_fmt_t(s['t0'])}-{_fmt_t(s['t1'])}: ~{s['syllables_seen']} syllables, "
                          f"visemes {s['visemes'][:80]}" + (f' | audio: "{said}"' if said else ""))
+
+    pr = R.get("predictions")
+    if pr and pr["events"]:
+        lines += ["", "## Short-term predictions (checked against this clip)"]
+        for key, what in (("speak", "starts talking within 1.5 s after lips part"),
+                          ("touch", "touches face within 1.0 s after a fast hand move toward it")):
+            sc = pr[key]
+            if sc.get("n"):
+                lines.append(f"- {what}: {sc['hits']}/{sc['n']} predictions right (precision {sc['precision']}), "
+                             f"caught {sc['caught']}/{sc['events']} events (recall {sc['recall']}), "
+                             f"median lead {sc['median_lead_s']} s; a blind guess would be right {sc['chance_precision']}")
+    if not R["S"].get("_has_audio"):
+        lines += ["", "Voice: no usable audio track."]
+    else:
+        lines += ["", "Voice: pitch/loudness counted only while the subject's lips move (audio may hold other voices)."]
 
     ph = R["phone"]
     if ph["phone_visible_share"] > 0.02 or ph["actions"]:
@@ -210,6 +258,8 @@ def to_json(R: dict) -> dict:
                   "looking_at_phone_share": ph["looking_at_phone_share"],
                   "typing": [e.as_dict() for e in ph["typing"]]},
         "timeline": R["timeline"],
+        "predictions": {k: (v if k != "events" else [e.as_dict() for e in v])
+                        for k, v in (R.get("predictions") or {}).items()},
         "signal_info": {k: {"label": v[0], "meaning": v[1], "scale": v[2]} for k, v in SG.SIGNAL_INFO.items()},
         "viseme_info": L.VISEME_INFO,
     }
