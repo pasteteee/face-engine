@@ -213,6 +213,16 @@ def phone_summary(S: dict) -> dict:
         if i >= len(covered) or not covered[i]:
             acts.append(e)
     acts.sort(key=lambda e: e.t0)
+    # finger motion away from any phone is gesturing, not phone use: keep actions with a phone seen
+    # within 1.5 s (the screen-motion path already needs a phone box)
+    # (a phone must be in view for a fair part of the surrounding 3 s, and for >= 2% of the clip,
+    # so a one-frame false detection does not turn gestures into "taps")
+    seen = (S["phone_visible"] > 0).astype(float)
+    tt = S["t"]
+    if seen.mean() < 0.02:
+        acts = []
+    else:
+        acts = [e for e in acts if seen[(tt >= e.t0 - 1.5) & (tt <= e.t1 + 1.5)].mean() >= 0.3]
     typing = typing_bursts([e for e in acts if e.kind != "typing"]) + [e for e in acts if e.kind == "typing"]
     acts = [e for e in acts if e.kind != "typing"]
     t = S["t"]
@@ -242,7 +252,9 @@ def screen_activity(S: dict) -> dict:
     V = F[:, :, :, :2].reshape(N, -1, 2)
     M = F[:, :, :, 2]
     rows = M.shape[1]
-    with np.errstate(all="ignore"):
+    import warnings
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
         coh = np.linalg.norm(np.nanmedian(V, 1), axis=1)
         bot = np.nanmean(M[:, rows // 2:].reshape(N, -1), 1) - coh
         top = np.nanmean(M[:, :rows // 2].reshape(N, -1), 1) - coh
