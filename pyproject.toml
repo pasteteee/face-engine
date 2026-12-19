@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "face-engine"
+version = "3.0.0"
+description = "12-domain video-to-evidence behavioral & cinematic analysis engine: face/FACS dynamics, iris & oculomics, full-body kinetics & proxemics, multi-person social networks, voice prosody & LIWC psycholinguistics, sub-visual physiology & EVM, cinematography, executive presence coaching, and a 15-construct psychological interpretation layer."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mediapipe>=0.10.20",
+    "opencv-python-headless>=4.9",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "cmudict>=1.0",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+asr = ["faster-whisper>=1.0"]
+au = ["py-feat>=0.6"]
+audio = ["opensmile>=2.5"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+fengine = "fengine.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["fengine*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

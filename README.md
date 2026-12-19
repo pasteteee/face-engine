@@ -1,69 +1,76 @@
-# face-engine
+# face-engine v3
 
-Turns a video of a person into a short, structured **evidence pack** that a small language model can read and
-reason about: what the face, eyes, lips, hands and fingers did, compared with the person's own baseline.
+Turns any video of one or more people (interviews, movie scenes, debates, podcasts, self-coaching pitches, UX sessions) into a structured, scientifically honest **12-domain behavioural & cinematic evidence pack** (`report.md`, `report.json`, interactive `report.html`, `frames/`, optional HUD/Shorts MP4 & Eulerian Video Magnification) with a built-in **67-indicator / 15-construct psychological interpretation layer** for humans and LLMs.
 
-The heavy perception runs once (MediaPipe models on CPU). Everything after that is plain numbers and text, so
-the model reading it does not need to be large or multimodal.
+> **For AI agents & LLMs:** Read [`LLM_GUIDE.md`](LLM_GUIDE.md) first, consult the complete 67-indicator & 15-construct encyclopedia in [`docs/METRICS_AND_PSYCHOLOGY.md`](docs/METRICS_AND_PSYCHOLOGY.md), or run `fengine schema` for the live machine-readable JSON ontology.
 
 ```
-video ──► extract ──► signals ──► baseline + events ──► report.md / report.json / frames/
-          (models)    (per frame)  (vs. the person)      (what a small model reads)
+video ──► extract (multi-person Re-ID up to 6 faces / 4 poses, iris, eye/skin/neck ROIs, scene & objects)
+      ──► signals & facial_dynamics (extended FACS AU1–43, onset/apex/offset, hemiface bias, pupillometry, oculomics)
+      ──► body, hands & kinetics (ventral fronting, posture expansion, 3-plane body torque, feet/gait, barriers, proxemics)
+      ──► social (multi-person gaze network, attention center, alliance checks, laugh gaze target, interruptions, mirroring)
+      ──► voice, transcript & psycholinguistics (faster-whisper EN/RU, HNR/jitter/shimmer, vocal tremor, LIWC distancing & clashes)
+      ──► physiology & cinema (breathing, POS rPPG + HRV, laryngeal swallow, carotid pulse, pallor/sheen, shot scale, lighting, editing, EVM)
+      ──► dual talking/listening baseline + cut-guarded events + hotspots + 4 self-checked intention predictors
+      ──► executive presence (0–100) + 15-construct psychology layer ──► report.md / report.json / report.html / HUD / Shorts MP4
 ```
 
 ## Quick start
 
 ```bash
-pip install -r requirements.txt          # Linux also needs libegl1 libgles2 for MediaPipe
-python -m fengine analyze clip.mp4 --out runs/clip            # models download on first run (~28 MB)
-python -m fengine analyze clip.mp4 --out runs/clip --baseline 0 20 --transcript words.json
-python -m fengine report runs/clip/tracks.npz --out runs/clip # re-run analysis, no model pass
-python -m fengine lips runs/clip/tracks.npz --t0 65.6 --t1 67.9 \
-    --cand "we would do similar things on the moon" --cand "I slept there five nights"
+pip install -e .                         # or pip install -r requirements.txt
+pip install -e ".[asr]"                  # optional built-in faster-whisper ASR (EN/RU)
+
+fengine analyze clip.mp4 --out runs/clip --profile interview --auto-asr
+fengine analyze scene.mp4 --out runs/scene --profile cinema --auto-asr
+fengine analyze pitch.mp4 --out runs/pitch --profile coaching --auto-asr --lang ru
+fengine report runs/clip/tracks.npz --out runs/clip --profile cinema
+fengine lips runs/clip/tracks.npz --t0 12.0 --t1 14.5 --cand "привет как дела" --cand "пока всё хорошо"
+fengine render runs/clip/tracks.npz --out runs/clip/hud.mp4 --layout 9:16 --style short
+fengine evm clip.mp4 --out runs/clip/evm_pulse.mp4 --t0 2.0 --duration 6.0 --alpha 18
+fengine interpret runs/clip --dry-run    # or set OPENAI_API_KEY / FENGINE_LLM_BASE_URL (Ollama/OpenRouter/OpenAI)
+fengine live --out runs/live --duration 30 --profile coaching
+fengine schema                           # live machine-readable JSON ontology (67 indicators, 15 constructs)
+fengine benchmark                        # run 8-pillar accuracy & regression suite
 ```
 
-Give the model `runs/clip/report.md` together with `prompts/analyst.md` as its system prompt.
+## Profiles (`--profile`)
+- `interview` *(default)*: multi-person tracking, iris gaze, body, hands, voice, physiology, presence, psychology & intent (skips heavy phone/object detector for speed).
+- `coaching`: executive presence & dignified composure focus with built-in ASR + LIWC enabled.
+- `cinema`: movie scenes, debates & viral videos — all 12 domains enabled (cinematography, chiaroscuro/split lighting, editing ASL/acceleration, multi-person gaze network & alliance checks, lower-body torque/feet/gait, object barriers, LIWC, laryngeal swallow & carotid pulse).
+- `ux-phone`: enables phone object detector + screen optical flow + finger taps/scrolls/typing.
+- `full`: all subsystems enabled across all 12 domains.
 
-## What it measures
+## What v3 measures (12 domains)
 
-| Area | Signals | How |
-|---|---|---|
-| Face | smile, eye-smile (AU6+12), one-sided smile, brow raise, worry brow (AU1), furrow (AU4), lip press, lip corners down, chin raise, nose wrinkle, lip stretch, eye widen / squint; micro-expressions (40-500 ms flashes) | 52 face blendshapes, small faces re-run on an upscaled crop |
-| Eyes & head | blinks and blink rate, blink bursts, gaze aversion with direction, head turn/tilt, nods, head shakes | blendshapes + eye aspect ratio + head matrix |
-| Body | hand-to-face touch with region (mouth, nose, eyes, chin, cheek, forehead), arms crossed, shoulder raise, gesture energy, finger fidget, hand freezes | pose + hand landmarks |
-| Lips | when the lips are talking (works with no audio), mouth-shape track (8 visemes), syllable estimate, **phrase check**: rank candidate phrases by how well they fit the mouth movement, with per-word timing | articulatory trajectory (opening, rounding, width, closure) matched by DTW |
-| Body | lean toward/away from camera (head vs shoulders, zoom-proof), body turn, posture shifts, one-shoulder shrug, quick shrug; ignored around camera cuts | pose landmarks (`fengine/body.py`) |
-| Hands, more | palm facing up / toward camera ("palms up" gesture), hand-to-face distance | hand landmarks, palm normal |
-| Voice | pitch and loudness vs the person's own baseline, silence before they start talking; counted only while their own lips move | audio track, autocorrelation pitch (`fengine/voice.py`) |
-| Prediction | "about to speak" (lips part while quiet, 1.5 s horizon) and "hand to face" (fast approach, 1 s horizon), each checked against what happened next in the same clip, with precision, recall, lead time and the blind-guess rate | `fengine/predict.py` |
-| Phone | phone visible, looking at it, taps, double taps, long press, scroll, swipe, pinch/spread, typing bursts (tap count, rate, keyboard zone, two thumbs) | phone detector + finger landmarks, plus optical flow inside the screen when fingers can't be tracked |
-
-Every continuous signal becomes a z-score against the person's own baseline window (default: first 25% of the
-clip, min 10 s). Events fire only when the person deviates from themselves. **Hotspots** = 3+ different tension
-signals inside 3 s, the moments worth a closer look.
-
-## How accurate is it (measured, Dec 2026)
-
-| Test | Result |
+| Domain | Signals, Events & Constructs |
 |---|---|
-| Talking vs listening from lips only (NASA interview, 2 min, audio as truth) | listening frames flagged as talk: 0-7%; talk frames found: 66-75% |
-| Phrase check: true phrase vs 4 same-length distractors, 32 phrases, 8 random draws | right first **53%** (chance 20%), in top two **82%** |
-| Syllable estimate per phrase | median error 27% |
-| Phone actions on 3 stock clips, hand-labelled | scroll episodes 2/2 and 1/1 found with correct times; typing found 4.6-15 s (truth 4.5-15 s); clip with the phone's back to camera reads as taps, not typing |
+| **1. Face & Extended FACS (`signals.py`, `facial_dynamics.py`)** | Calibrated FACS proxies + extended AUs (**AU10/18/21 platysma/23/36 tongue-in-cheek/38 nostril flare/43**), optional `py-feat`/`libreface` hook, **onset/apex/offset timing**, `prolonged_apex_smile`, **hemiface dominance** (left vs right), emotional volatility / affective flattening, **eyebrow flash**, unilateral **contempt/smirk (AU14)**, **upper/lower mismatch**, **abrupt smile drop**, **appeasement smile** |
+| **2. Gaze & Oculomics (`signals.py`, `facial_dynamics.py`)** | **Iris-fused gaze & eye contact**, **Visual Dominance Ratio (VDR)**, gaze-hold on sentence endings, **rapid eye darts**, scanpath entropy, EAR+pitch-guarded blinks, **visual blocking**, **blink suppression → post-load release burst**, **eyelid flutter**, luminance-corrected **pupil dilation**, sclera exposure, ocular wetness rise |
+| **3. Upper Body & Posture (`body.py`)** | Multi-person Re-ID (up to 6 faces / 4 poses + wide-shot pose-head fallback), **ventral fronting** vs. blading, **postural expansion** vs. collapse, **micro-recoil**, receptive **head tilt**, **chin tuck/lift**, **postural freeze**, **rapid appeasement nods**, head micro-jitter, one-shoulder & full shrugs, **verbal/head mismatch**, shot-cut masking everywhere |
+| **4. Hands & Gestures (`hands.py`, `kinetics.py`)** | **Steepling**, **hand clasping/wringing**, **baton accents**, **illustrator drop**, **pacifying neck/collar touch**, **palms up**, **palm down**, **finger point**, **fist clench**, **4–11 Hz hand tremor**, **hand jerk** |
+| **5. Lower Body, Gait & Kinetics (`kinetics.py`)** | 3-plane **body torque** (head vs. shoulders vs. pelvis/feet), **foot pointing**, **leg crossed**, **figure-four legs**, **ankle lock**, **foot bounce** (1.5–5 Hz), gait cadence, **hesitation step**, **postural sway** |
+| **6. Objects, Proxemics & Haptics (`kinetics.py`)** | **Object barriers** (cup, bag, laptop, book, phone across torso centerline), **object adaptors**, **Hall proxemic zones** (intimate/personal/social/public), **Kendon F-formations**, **interpersonal touch / haptics** |
+| **7. Multi-Person Social & Group Dynamics (`social.py`, `presence.py`)** | Directed **gaze network matrix**, **attention center person**, **alliance check** (3rd-party social referencing), **laugh gaze target**, **mutual gaze share**, **blink synchrony**, **dyadic mirroring & rhythm leader**, airtime & **competitive interruptions**, **crowd coherence** |
+| **8. Voice & Deep Acoustics (`voice.py`, `psycholinguistics.py`)** | Parabolic F0 pitch, **jitter, shimmer, Boersma-normalized HNR**, **vocal fry**, **downward authority endings vs. uptalk**, **power pauses** vs. hesitation pauses, turn-taking latency, **pre-speech sharp inhales**, **trailing off**, **4–11 Hz vocal tremor**, **laughter**, **throat-clear / dry-mouth clicks** |
+| **9. ASR, Psycholinguistics (LIWC) & Lips (`transcript.py`, `psycholinguistics.py`, `lips.py`)** | Built-in `faster-whisper` (ffmpeg-decoded) with **audio-visual speaker attribution** (`subject`/`other`), **question detection** + `[after Q +Xs]` hotspot linking, EN/RU fillers & WPM shifts, **EN/RU LIWC** (`linguistic_distancing`, I/We/You balance, passive agency avoidance, `convincing_marker`, non-contracted denial, question echoing), **sentiment-vs-face modality clash**, **expression–word onset lag**, bilingual EN/RU 8-class viseme DTW **lip phrase check** |
+| **10. Physiology & Sub-Visual Biometrics (`physiology.py`, `cinema.py`)** | Quality-gated **POS rPPG** heart-rate, trend & **HRV (RMSSD)**, CIELAB `a*` **facial flushing** & **facial pallor**, thoracic **breathing rate, deep sighs & breath-holds**, **laryngeal swallow**, **carotid pulse**, **perspiration sheen**, plus real **Eulerian Video Magnification (`fengine evm`)** |
+| **11. Cinematography, Lighting & Editing (`cinema.py`)** | **Shot scale** (ECU/CU/MCU/MS/WS), **camera elevation** (high/eye/low angle), **Dutch tilt**, **dolly push-in / pull-out**, **short-siding framing**, **chiaroscuro / split lighting**, eye **catchlight**, **editing ASL (average shot length)** & cut acceleration, **soundscape drop** (audio vacuum) |
+| **12. Presence, Intent & Psychology (`presence.py`, `predict.py`, `psychology.py`)** | **Executive Presence Scorecard (0–100)** + timestamped coaching tips; **Openness / Cognitive Load / Channel Congruence**; **67-indicator catalog** & **15-construct Psychological Interpretation Layer** (`psychology.py`) with minimal purpose, working hypotheses, benign alternatives & practical actions; self-documenting `active_indicator_guide` in every `report.json`; 4 self-checked predictors (`speak`, `touch`, `turn_take`, `disengage`); phone UX actions (`ux-phone`) |
 
-Limits worth knowing: open-vocabulary lip reading is not attempted (it needs big dedicated models and still fails
-often); the phrase check is how a small model gets lips right. Faces under ~120 px high make expression and lip
-numbers unreliable, and the report says so. Nothing here detects lies: nonverbal cues are weak evidence
-(Bond & DePaulo 2006). The engine stops at the action level on phones and does not reconstruct typed text.
+## Shorts / Video-Essay Showcase Pipeline
+- [`demo/render_v3_showcase.py`](demo/render_v3_showcase.py) demonstrates rendering vertical `9:16` viewer-friendly breakdown Shorts directly from `report.json` + `tracks.npz` (body-part pointer callouts, synchronized live graphs, translated subtitles, and a plain-language 3-tier scene card: *What's happening now → What the engine caught → Viewer takeaway*).
 
-## Files
+## Documentation
+- [`LLM_GUIDE.md`](LLM_GUIDE.md) — Complete integration guide for AI agents & LLMs (v3 12-domain architecture, CLI, Python API, full `report.json` schema, 7-step reasoning playbook).
+- [`docs/METRICS_AND_PSYCHOLOGY.md`](docs/METRICS_AND_PSYCHOLOGY.md) — Complete Russian encyclopedia of all **67 indicators** (minimal purpose, standalone vs. cluster meaning, confounders, evidence tier, coaching advice) and all **15 psychological constructs**.
+- [`prompts/analyst.md`](prompts/analyst.md) — Ready-to-use system prompt for any LLM analyzing `face-engine v3` output.
 
-- `fengine/extract.py` video → `tracks.npz` (face mesh, blendshapes, head matrix, hands, pose, phone box, screen flow)
-- `fengine/signals.py` per-frame signals; `fengine/events.py` baseline, events, hotspots
-- `fengine/lips.py` speech activity, visemes, phrase check; `fengine/hands.py` finger and phone actions
-- `fengine/body.py` torso, shrugs, palms, shot-cut guard; `fengine/voice.py` pitch/loudness/silences;
-  `fengine/predict.py` short-horizon predictions that score themselves
-- `fengine/report.py` evidence pack; `prompts/analyst.md` system prompt for the reading model
-- `demo/render_test.py` the test video (`delivery/engine-test/`)
-- `demo/render_shorts.py` 9:16 Shorts showing the engine on NASA footage (`delivery/shorts/`)
-- `tests/` `python -m pytest -q tests`
+## Scientific limits (stated honestly)
+Nothing here detects lies or reads thoughts (Bond & DePaulo 2006). Every continuous cue is normalized against the person's own talking/listening baseline; rPPG, pupillometry, carotid pulse, swallow, and breathing automatically disable themselves when video resolution, fps, lighting, or motion cannot support them.
+
+## Tests & Benchmarks
+```bash
+pytest -v tests
+python -m fengine benchmark
+```

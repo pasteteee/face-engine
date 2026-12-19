@@ -1,14 +1,14 @@
-"""Lip reading in a form a small model can actually use.
+"""Lip reading in a form a small model can actually use (multilingual: EN + RU + generic).
 
 Full open-vocabulary lip reading needs large dedicated networks and still fails often. What a
 small model can do well is *check hypotheses*: it guesses a few candidate phrases from context,
 and the engine scores how well each phrase fits the mouth shapes it measured.
 
-So this module gives three things:
-1. speech activity: when the person's lips are talking (useful even with no audio),
+This module gives three things:
+1. speech activity: when the person's lips are talking (works with no audio),
 2. a viseme track: the visible mouth-shape class per frame (8 classes),
-3. `score_phrases`: matches candidate phrases to the measured mouth trajectory (DTW),
-   returning a ranked list with per-word timings.
+3. `score_phrases`: matches candidate phrases (English or Russian) to the measured mouth
+   trajectory (DTW), returning a ranked list with per-word timings.
 """
 from __future__ import annotations
 
@@ -22,13 +22,13 @@ from .extract import BS
 VISEMES = ["_", "M", "F", "O", "E", "A", "C", "W"]
 VISEME_INFO = {
     "_": "rest / silent",
-    "M": "lips closed (m, b, p)",
-    "F": "lower lip to upper teeth (f, v)",
-    "O": "rounded, protruded lips (o, oo, w, sh, ch, r)",
-    "E": "spread lips, small opening (ee, i, e)",
-    "A": "wide open jaw (a, ah, aw, i as in 'eye')",
-    "C": "small neutral opening (t, d, n, s, k, g, l, th, h, y)",
-    "W": "tight rounded small opening (w, oo as in 'food')",
+    "M": "lips closed (m, b, p / м, б, п)",
+    "F": "lower lip to upper teeth (f, v / ф, в)",
+    "O": "rounded, protruded lips (o, oo, w, sh, ch, r / о, ё, ш, ж, ч, щ)",
+    "E": "spread lips, small opening (ee, i, e / и, е, ы)",
+    "A": "wide open jaw (a, ah, aw / а, э, я)",
+    "C": "small neutral opening (t, d, n, s, k, g, l, th, h, y / т, д, н, с, з, к, г, л, р, х, ц)",
+    "W": "tight rounded small opening (w, oo / у, ю)",
 }
 ARPA2VIS = {
     "M": "M", "B": "M", "P": "M",
@@ -39,6 +39,25 @@ ARPA2VIS = {
     "AA": "A", "AH": "A", "AE": "A", "AY": "A", "AW": "A",
 }
 VOWELS = {"AA", "AE", "AH", "AO", "AW", "AY", "EH", "ER", "EY", "IH", "IY", "OW", "OY", "UH", "UW"}
+
+# Russian Cyrillic letter -> (viseme, is_vowel)
+RU_VOWELS = set("аеёиоуыэюя")
+RU_MAP = {
+    "м": ("M", False), "б": ("M", False), "п": ("M", False),
+    "ф": ("F", False), "в": ("F", False),
+    "у": ("W", True), "ю": ("W", True),
+    "о": ("O", True), "ё": ("O", True),
+    "ш": ("O", False), "ж": ("O", False), "ч": ("O", False), "щ": ("O", False),
+    "и": ("E", True), "е": ("E", True), "ы": ("E", True), "й": ("E", False),
+    "а": ("A", True), "э": ("A", True), "я": ("A", True),
+    "т": ("C", False), "д": ("C", False), "н": ("C", False), "с": ("C", False),
+    "з": ("C", False), "к": ("C", False), "г": ("C", False), "л": ("C", False),
+    "р": ("C", False), "х": ("C", False), "ц": ("C", False),
+    # ъ / ь are silent modifiers
+}
+
+WORD_RE = re.compile(r"[a-zA-Zа-яА-ЯёЁ']+")
+CYR_RE = re.compile(r"[а-яА-ЯёЁ]")
 
 _cmu = None
 
@@ -62,6 +81,12 @@ _LETTER = [("tion", ["SH", "AH", "N"]), ("sh", ["SH"]), ("ch", ["CH"]), ("th", [
            ("r", ["R"]), ("s", ["S"]), ("t", ["T"]), ("v", ["V"]), ("w", ["W"]), ("x", ["K", "S"]), ("z", ["Z"])]
 
 
+def detect_lang(text: str, lang: str = "auto") -> str:
+    if lang and lang != "auto":
+        return lang.lower()[:2]
+    return "ru" if CYR_RE.search(text) else "en"
+
+
 def word_phones(w: str) -> list[str]:
     w = w.lower()
     d = _cmudict()
@@ -79,14 +104,35 @@ def word_phones(w: str) -> list[str]:
     return out
 
 
-def phrase_visemes(text: str) -> list[tuple[str, float, int]]:
+def _word_visemes_ru(w: str) -> list[tuple[str, float]]:
+    """Map a Russian word to (viseme, relative duration) pairs."""
+    w = w.lower()
+    out: list[tuple[str, float]] = []
+    for idx, ch in enumerate(w):
+        if ch in ("ь", "ъ", "'"):
+            continue
+        item = RU_MAP.get(ch)
+        if item is None:
+            continue
+        v, is_v = item
+        # Unstressed Russian 'о' often reduces toward 'а', slightly widening toward A/O blend
+        if ch == "о" and idx < len(w) - 1 and w[idx + 1] in RU_VOWELS:
+            v = "O"
+        out.append((v, 1.0 if is_v else 0.6))
+    return out
+
+
+def phrase_visemes(text: str, lang: str = "auto") -> list[tuple[str, float, int]]:
     """-> list of (viseme, relative duration, word index). Adjacent equal visemes merge."""
-    words = re.findall(r"[a-zA-Z']+", text)
+    lg = detect_lang(text, lang)
+    words = WORD_RE.findall(text)
     seq: list[tuple[str, float, int]] = []
     for wi, w in enumerate(words):
-        for p in word_phones(w):
-            v = ARPA2VIS.get(p, "C")
-            dur = 1.0 if p in VOWELS else 0.6
+        if lg == "ru" or CYR_RE.search(w):
+            pairs = _word_visemes_ru(w)
+        else:
+            pairs = [(ARPA2VIS.get(p, "C"), 1.0 if p in VOWELS else 0.6) for p in word_phones(w)]
+        for v, dur in pairs:
             if seq and seq[-1][0] == v and seq[-1][2] == wi:
                 seq[-1] = (v, seq[-1][1] + dur * 0.6, wi)
             else:
@@ -94,14 +140,22 @@ def phrase_visemes(text: str) -> list[tuple[str, float, int]]:
     return seq
 
 
-def syllables(text: str) -> int:
-    return sum(1 for w in re.findall(r"[a-zA-Z']+", text) for p in word_phones(w) if p in VOWELS)
+def syllables(text: str, lang: str = "auto") -> int:
+    lg = detect_lang(text, lang)
+    words = WORD_RE.findall(text)
+    total = 0
+    for w in words:
+        if lg == "ru" or CYR_RE.search(w):
+            total += sum(1 for ch in w.lower() if ch in RU_VOWELS)
+        else:
+            total += sum(1 for p in word_phones(w) if p in VOWELS)
+    return total
 
 
 # ---------------------------------------------------------------------------------------------
 def mouth_features(d: dict, S: dict) -> dict:
     b = d["blend"]
-    f = {
+    return {
         "gap": S["mouth_gap"], "width": S["mouth_width"], "jaw": b[:, BS["jawOpen"]],
         "pucker": b[:, BS["mouthPucker"]], "funnel": b[:, BS["mouthFunnel"]],
         "roll_lo": b[:, BS["mouthRollLower"]], "roll_up": b[:, BS["mouthRollUpper"]],
@@ -113,13 +167,12 @@ def mouth_features(d: dict, S: dict) -> dict:
         "lower_down": (b[:, BS["mouthLowerDownLeft"]] + b[:, BS["mouthLowerDownRight"]]) / 2,
         "shrug_lo": b[:, BS["mouthShrugLower"]],
     }
-    return f
 
 
 def speech_activity(S: dict, win_s: float = 0.35) -> np.ndarray:
-    """0..1 per frame: how much the lips move like talking (rolling std of the lip gap)."""
+    """0..1 per frame: how much the lips move like talking (rolling std/velocity of lip gap)."""
     t = S["t"]
-    fps = 1.0 / float(np.median(np.diff(t))) if len(t) > 1 else 30
+    fps = 1.0 / max(1e-6, float(np.median(np.diff(t)))) if len(t) > 1 else 30.0
     g = S["mouth_gap"].copy()
     ok = ~np.isnan(g)
     if ok.sum() < 10:
@@ -169,14 +222,14 @@ def viseme_probs(d: dict, S: dict, act: np.ndarray | None = None) -> np.ndarray:
     spread = norm(f["stretch"] + f["smile"])
     sc = np.zeros((len(gap), 8))
     closed = np.clip(1 - gap * 2.2, 0, 1)
-    sc[:, 0] = closed * (1 - act) * 2.0                                       # rest
-    sc[:, 1] = closed * (0.6 + press) * (0.4 + act) * 1.6                     # M
-    sc[:, 2] = np.clip(rollo - 0.3, 0, None) * np.clip(1 - gap * 1.5, 0, 1) * 2.4   # F
-    sc[:, 3] = np.clip(rnd - 0.25, 0, None) * np.clip(gap + 0.2, 0, 1) * 2.6 * np.clip(1 - wid, 0.2, 1)  # O
-    sc[:, 4] = np.clip(spread * 0.6 + wid * 0.6 - 0.3, 0, None) * np.clip(gap * 1.5, 0, 1) * np.clip(1.3 - jaw, 0, 1) * 1.8  # E
-    sc[:, 5] = np.clip(jaw * 0.6 + gap * 0.6 - 0.45, 0, None) * 2.6            # A
-    sc[:, 6] = np.clip(1 - np.abs(gap - 0.3) * 2.5, 0, 1) * 0.9 * act           # C
-    sc[:, 7] = np.clip(rnd - 0.4, 0, None) * np.clip(1 - gap * 1.2, 0, 1) * 2.4  # W
+    sc[:, 0] = closed * (1 - act) * 2.0
+    sc[:, 1] = closed * (0.6 + press) * (0.4 + act) * 1.6
+    sc[:, 2] = np.clip(rollo - 0.3, 0, None) * np.clip(1 - gap * 1.5, 0, 1) * 2.4
+    sc[:, 3] = np.clip(rnd - 0.25, 0, None) * np.clip(gap + 0.2, 0, 1) * 2.6 * np.clip(1 - wid, 0.2, 1)
+    sc[:, 4] = np.clip(spread * 0.6 + wid * 0.6 - 0.3, 0, None) * np.clip(gap * 1.5, 0, 1) * np.clip(1.3 - jaw, 0, 1) * 1.8
+    sc[:, 5] = np.clip(jaw * 0.6 + gap * 0.6 - 0.45, 0, None) * 2.6
+    sc[:, 6] = np.clip(1 - np.abs(gap - 0.3) * 2.5, 0, 1) * 0.9 * act
+    sc[:, 7] = np.clip(rnd - 0.4, 0, None) * np.clip(1 - gap * 1.2, 0, 1) * 2.4
     sc = np.nan_to_num(sc)
     e = np.exp(sc * 3.0)
     p = e / e.sum(1, keepdims=True)
@@ -196,7 +249,6 @@ def viseme_track(P: np.ndarray, t: np.ndarray, min_dur=0.05) -> list[tuple[str, 
 
 
 # ---------------------------------------------------------------------------------------------
-# articulatory targets per viseme in z-units of [opening, rounding, width, lip closure]
 TARGETS = {"A": [1.5, -0.3, 0.3, -0.5], "E": [0.3, -0.6, 0.8, -0.3], "O": [0.6, 1.2, -0.8, -0.3],
            "W": [-0.3, 1.5, -1.0, 0.0], "C": [0.0, 0.0, 0.0, -0.2], "M": [-1.2, 0.0, 0.0, 1.5],
            "F": [-0.8, -0.2, 0.2, 1.0], "_": [-1.0, 0.0, 0.0, 0.5]}
@@ -231,15 +283,9 @@ def _dtw(X: np.ndarray, Y: np.ndarray):
     return float(D[n, m] / (n + m)), path[::-1]
 
 
-def score_phrases(d: dict, S: dict, t0: float, t1: float, candidates: list[str], X: np.ndarray | None = None):
-    """Rank candidate phrases for the speech between t0 and t1 (seconds).
-
-    Each phrase is turned into an expected mouth trajectory (phonemes -> visemes -> targets) and
-    matched to the measured trajectory with dynamic time warping. On a frontal 720p interview the
-    true phrase wins against 4 same-length distractors ~60% of the time (chance 20%).
-    Returns dicts sorted best first: text, score (higher = better), fit (0..1 relative to the
-    candidates), syllables_expected, syllables_seen, words (aligned start/end times).
-    """
+def score_phrases(d: dict, S: dict, t0: float, t1: float, candidates: list[str],
+                  X: np.ndarray | None = None, lang: str = "auto"):
+    """Rank candidate phrases (English or Russian) for speech between t0 and t1 (seconds)."""
     t = S["t"]
     X = articulation(d, S) if X is None else X
     sel = np.where((t >= t0) & (t <= t1))[0]
@@ -249,7 +295,7 @@ def score_phrases(d: dict, S: dict, t0: float, t1: float, candidates: list[str],
     seen = count_syllables(S, t0, t1)
     res = []
     for c in candidates:
-        seq = phrase_visemes(c)
+        seq = phrase_visemes(c, lang=lang)
         if not seq:
             continue
         durs = np.array([q[1] for q in seq])
@@ -258,13 +304,13 @@ def score_phrases(d: dict, S: dict, t0: float, t1: float, candidates: list[str],
         Y = np.array([TARGETS[seq[k][0]] for k in lab])
         dist, path = _dtw(Xw, Y)
         words = []
-        wl = re.findall(r"[a-zA-Z']+", c)
+        wl = WORD_RE.findall(c)
         for wi, w in enumerate(wl):
             fr_i = [i for i, j in path if seq[lab[j]][2] == wi]
             if fr_i:
                 words.append({"word": w, "t0": round(float(t[sel[fr_i[0]]]), 2), "t1": round(float(t[sel[fr_i[-1]]]), 2)})
-        res.append({"text": c, "score": round(-dist, 4), "syllables_expected": syllables(c),
-                    "syllables_seen": seen, "words": words})
+        res.append({"text": c, "lang": detect_lang(c, lang), "score": round(-dist, 4),
+                    "syllables_expected": syllables(c, lang=lang), "syllables_seen": seen, "words": words})
     res.sort(key=lambda r: -r["score"])
     if len(res) > 1:
         top, bot = res[0]["score"], res[-1]["score"]
@@ -276,8 +322,7 @@ def score_phrases(d: dict, S: dict, t0: float, t1: float, candidates: list[str],
 
 
 def count_syllables(S: dict, t0: float, t1: float) -> int:
-    """Estimate syllables from jaw-opening peaks. Lips rarely close fully between syllables, so
-    raw peaks undercount by ~30%; the count is corrected for that and is good to about +-35%."""
+    """Estimate syllables from jaw-opening peaks (corrected for partial closure)."""
     from scipy.signal import find_peaks
 
     t = S["t"]

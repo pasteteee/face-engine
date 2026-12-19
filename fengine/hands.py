@@ -239,6 +239,102 @@ def phone_summary(S: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
+# Non-phone behavioral hand gestures: steepling, hand wringing/clasping, baton accents, illustrator drop
+def detect_hand_behavior_events(S: dict, act: np.ndarray | None = None) -> list[Event]:
+    """Detect high-value communicative & self-soothing hand patterns:
+      - steepling: fingertips of both hands touch while palms/wrists remain apart (calm authority/deliberation)
+      - hand_clasp_wring: both hands clasped tightly together with finger motion (self-soothing tension)
+      - baton_accent: sharp downward vertical hand beat timed with speech (authoritative emphasis)
+      - illustrator_drop: hands visible & normally active while speaking suddenly go still >= 2 s (cognitive load)
+    """
+    if "_hands" not in S or "t" not in S:
+        return []
+    t = S["t"]
+    N = len(t)
+    if N < 10:
+        return []
+    fps = 1.0 / max(1e-6, float(np.median(np.diff(t))))
+    H = S["_hands"]
+    lh, rh = H[:, 0], H[:, 1]
+    l_vis = ~np.isnan(lh[:, 0, 0])
+    r_vis = ~np.isnan(rh[:, 0, 0])
+    both = l_vis & r_vis
+    ev: list[Event] = []
+
+    if both.sum() >= max(5, int(fps * 0.5)):
+        hs = 0.5 * (_hand_size(lh) + _hand_size(rh))
+        # Distance between corresponding fingertips (index, middle, ring) across left & right hands
+        l_tips = lh[:, [4, 8, 12, 16], :2]
+        r_tips = rh[:, [4, 8, 12, 16], :2]
+        tip_d = np.linalg.norm(l_tips - r_tips, axis=2).mean(1) / (hs + 1e-6)
+        wrist_d = np.linalg.norm(lh[:, WRIST, :2] - rh[:, WRIST, :2], axis=1) / (hs + 1e-6)
+        palm_l = lh[:, [WRIST, INDEX_MCP, PINKY_MCP], :2].mean(1)
+        palm_r = rh[:, [WRIST, INDEX_MCP, PINKY_MCP], :2].mean(1)
+        palm_d = np.linalg.norm(palm_l - palm_r, axis=1) / (hs + 1e-6)
+
+        # Steepling: fingertips meet (< 0.45 hs) while wrists stay separated (> 0.85 hs)
+        steep = both & (tip_d < 0.45) & (wrist_d > 0.85) & (palm_d > 0.50)
+        for a, b in runs(np.nan_to_num(steep)):
+            if t[b - 1] - t[a] >= 0.8:
+                ev.append(Event("steepling", float(t[a]), float(t[b - 1]),
+                                round(float(1.0 - np.nanmean(tip_d[a:b])), 2),
+                                {"note": "fingertips steepled, palms apart"}))
+
+        # Hand clasping / wringing: palms/wrists tightly together (< 0.75 hs) with sustained overlap or finger rubbing
+        fid = S.get("fidget", np.zeros(N))
+        clasp = both & (palm_d < 0.75) & (tip_d < 0.90)
+        for a, b in runs(np.nan_to_num(clasp)):
+            dur = float(t[b - 1] - t[a])
+            if dur >= 1.0:
+                wringing = bool(np.nanmean(fid[a:b]) > 0.35)
+                ev.append(Event("hand_clasp_wring", float(t[a]), float(t[b - 1]),
+                                round(float(np.nanmean(fid[a:b]) + 0.5), 2),
+                                {"wringing": wringing, "note": "hands clasped/wringing" if wringing else "hands tightly clasped"}))
+
+    # Baton / chop accents: sharp downward wrist stroke inside speech & gesture box
+    speaking = (act > 0.25) if act is not None else np.ones(N, bool)
+    scale = S.get("shoulder_w", np.full(N, np.nan))
+    if np.isnan(scale).all():
+        scale = S.get("face_h", np.full(N, 200.0)) * 1.6
+    scale = np.where(np.isnan(scale), 300.0, scale)
+    gbox = S.get("gesture_box", np.ones(N))
+    baton_times: list[float] = []
+    for j in range(2):
+        wy = H[:, j, WRIST, 1]
+        vis = ~np.isnan(wy)
+        if vis.sum() < 10:
+            continue
+        vy = np.gradient(np.nan_to_num(wy, nan=0.0)) * fps / (scale + 1e-6)  # + = downward in image
+        down_beat = vis & speaking & (vy > 1.35) & (np.nan_to_num(gbox, nan=1.0) >= 0.5)
+        for a, b in runs(down_beat):
+            dur = float(t[b - 1] - t[a])
+            if 0.06 <= dur <= 0.45:
+                t_mid = float(t[a])
+                if not baton_times or t_mid - baton_times[-1] > 0.45:
+                    baton_times.append(t_mid)
+                    ev.append(Event("baton_accent", float(t[a]), float(t[b - 1]),
+                                    round(float(np.nanmax(vy[a:b])), 2),
+                                    {"hand": "left" if j == 0 else "right"}))
+
+    # Illustrator drop: during speech, active gesturer's hands suddenly freeze for >= 2 s (cognitive load)
+    ge = S.get("gesture_energy")
+    if ge is not None and act is not None:
+        spk_ge = ge[speaking & np.isfinite(ge)]
+        if len(spk_ge) > 20 and float(np.median(spk_ge)) > 0.35:
+            med_ge = float(np.median(spk_ge))
+            ge_sm = smooth(ge, max(2, int(fps * 0.4)))
+            drop = speaking & (S["hands_visible"] > 0) & (np.nan_to_num(ge_sm, nan=9.0) < 0.22 * med_ge)
+            for a, b in runs(drop):
+                if t[b - 1] - t[a] >= 2.0:
+                    ev.append(Event("illustrator_drop", float(t[a]), float(t[b - 1]),
+                                    round(float(med_ge), 2),
+                                    {"note": "gesture activity dropped sharply while speaking"}))
+
+    ev.sort(key=lambda e: e.t0)
+    return ev
+
+
+# ---------------------------------------------------------------------------------------------
 # Screen-motion path: works when finger landmarks fail (close-ups, partial hands, motion blur).
 def screen_activity(S: dict) -> dict:
     """From optical flow inside the phone box: finger activity (motion that is not the whole
