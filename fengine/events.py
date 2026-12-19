@@ -114,6 +114,24 @@ class Baseline:
         return np.where(speaking, (x - mt) / st, (x - mq) / sq)
 
 
+def talking_mask(S: dict, win_s: float = 0.4) -> np.ndarray:
+    """True where the lips move like speech (rolling mean of lip-gap speed above the clip's quiet level).
+    Speech reshapes the mouth constantly, so mouth-based expression detectors must be stricter there."""
+    t = S["t"]
+    g = S.get("mouth_gap")
+    if g is None or len(t) < 10:
+        return np.zeros(len(t), bool)
+    fps = 1.0 / float(np.median(np.diff(t)))
+    g = g.copy()
+    ok = np.isfinite(g)
+    if ok.sum() < 10:
+        return np.zeros(len(t), bool)
+    g[~ok] = np.interp(np.where(~ok)[0], np.where(ok)[0], g[ok])
+    act = smooth(np.abs(np.gradient(g)) * fps, max(3, int(win_s * fps)))
+    lo, hi = np.percentile(act, 20), np.percentile(act, 90)
+    return act > lo + 0.3 * (hi - lo)
+
+
 def _auto_baseline_window(S: dict) -> tuple[float, float]:
     """Scan candidate windows and pick the cleanest frontal, low-cut, low-turbulence segment."""
     t = S["t"]
@@ -406,20 +424,24 @@ def detect_events(S: dict, base: Baseline, z_thr: float = 3.0, min_dur: float = 
                                 float(np.nanmax(S["smile"][a:b])),
                                 {"note": "smile paired with upper-face tension"}))
 
-    # abrupt smile drop ("off-switch smile": polite/performative mask snapping off within <= 0.25 s)
+    # abrupt smile drop ("off-switch smile"): a smile HELD for >= 0.5 s snaps off within <= 0.25 s and
+    # stays off for >= 0.5 s. Speech makes the smile value flicker constantly, so flickers are ignored.
     if "smile" in S:
-        sm = S["smile"].copy()
+        sm = smooth(S["smile"].copy(), max(2, int(round(fps * 0.08))))
         sm[cut_z] = np.nan
         k_drop = max(2, int(round(fps * 0.25)))
-        if len(t) > k_drop + 2:
-            dsm = np.full(len(t), np.nan)
-            dsm[k_drop:] = sm[k_drop:] - sm[:-k_drop]
-            snap = (np.nan_to_num(sm[:-k_drop]) > 0.38) & (np.nan_to_num(dsm[k_drop:]) < -0.26)
-            snap_full = np.concatenate([np.zeros(k_drop, bool), snap])
-            for a, b in runs(snap_full):
-                ev.append(Event("abrupt_smile_drop", float(t[a]), float(t[b - 1]),
-                                round(float(np.nanmax(np.abs(dsm[a:b]))), 2),
-                                {"note": "smile snapped off rapidly (<=0.25 s)"}))
+        k_hold = max(3, int(round(fps * 0.5)))
+        last_t = -9.0
+        for i in range(k_hold, len(t) - k_drop - k_hold):
+            pre = sm[i - k_hold:i + 1]
+            post = sm[i + k_drop:i + k_drop + k_hold]
+            if np.isnan(pre).any() or np.isnan(post).any():
+                continue
+            held, after = float(np.min(pre)), float(np.max(post))
+            if held > 0.38 and after < held * 0.45 and held - after > 0.26 and t[i] - last_t > 1.5:
+                ev.append(Event("abrupt_smile_drop", float(t[i]), float(t[i + k_drop]), round(held - after, 2),
+                                {"note": "held smile snapped off (<=0.25 s) and stayed off"}))
+                last_t = float(t[i])
 
     # appeasement / nervous smile: non-Duchenne smile right after brow furrow or lip press
     if "smile" in S and "brow_furrow" in S:

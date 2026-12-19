@@ -495,6 +495,7 @@ def extract(video: str, out: str, cfg: ExtractConfig | None = None, model_dir: s
         # ---- faces ----
         r = face_full.detect_for_video(img, ts)
         det_pts, det_bs, det_mat, det_boxes, det_sigs = [], [], [], [], []
+        det_from_crop: list[bool] = []
         if r.face_landmarks:
             for fi in range(len(r.face_landmarks)):
                 pts = np.array([[p.x * W, p.y * H, p.z * W] for p in r.face_landmarks[fi]], np.float32)
@@ -502,8 +503,10 @@ def extract(video: str, out: str, cfg: ExtractConfig | None = None, model_dir: s
                 mat = np.array(r.facial_transformation_matrixes[fi], np.float32)
                 det_pts.append(pts); det_bs.append(bs); det_mat.append(mat)
                 det_boxes.append(_bbox(pts)); det_sigs.append(_face_signature(rgb, pts))
+                det_from_crop.append(False)
         elif cfg.face_crop and frame_poses:
             # Wide-shot fallback: use pose head landmarks (nose/ears) to crop & detect small faces
+            crop_called = False
             for p_arr in frame_poses[:2]:
                 if p_arr[0, 3] > 0.5 and p_arr[7, 3] > 0.4 and p_arr[8, 3] > 0.4:
                     hw = float(np.linalg.norm(p_arr[7, :2] - p_arr[8, :2]))
@@ -517,6 +520,7 @@ def extract(video: str, out: str, cfg: ExtractConfig | None = None, model_dir: s
                             crop = cv2.resize(rgb[ay0:ay1, ax0:ax1], None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
                             cimg = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(crop))
                             rc = face_crop.detect_for_video(cimg, ts)
+                            crop_called = True
                             if rc.face_landmarks:
                                 cw = crop.shape[1]
                                 pts = np.array([[ax0 + p.x * crop.shape[1] / scale, ay0 + p.y * crop.shape[0] / scale,
@@ -525,16 +529,21 @@ def extract(video: str, out: str, cfg: ExtractConfig | None = None, model_dir: s
                                 mat = np.array(rc.facial_transformation_matrixes[0], np.float32)
                                 det_pts.append(pts); det_bs.append(bs); det_mat.append(mat)
                                 det_boxes.append(_bbox(pts)); det_sigs.append(_face_signature(rgb, pts))
+                                det_from_crop.append(True)
+                if crop_called:
+                    break  # face_crop runs in VIDEO mode: one call per timestamp
 
         pids = tracker.assign(k, det_boxes, det_sigs)
         fmap: dict[int, tuple] = {}
         refine_pid = pids[int(np.argmax([(b[3] - b[1]) for b in det_boxes]))] if det_boxes else None
 
         for di, pid in enumerate(pids):
-            pts, bs, mat, pres = det_pts[di], det_bs[di], det_mat[di], 1
+            pts, bs, mat, pres = det_pts[di], det_bs[di], det_mat[di], (2 if det_from_crop[di] else 1)
             x0, y0, x1, y1 = det_boxes[di]
             fh = y1 - y0
-            if cfg.face_crop and pid == refine_pid and fh < cfg.crop_target_px * 0.8:
+            # a face found by the pose-crop fallback is already high-res; a second face_crop
+            # call with the same timestamp would break MediaPipe's monotonic-timestamp rule
+            if cfg.face_crop and pid == refine_pid and fh < cfg.crop_target_px * 0.8 and not det_from_crop[di]:
                 cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
                 half = max(fh, x1 - x0) * 1.1
                 ax0, ay0 = int(max(0, cx - half)), int(max(0, cy - half))

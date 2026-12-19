@@ -14,6 +14,8 @@ Gives any human or AI/LLM working with face-engine:
 """
 from __future__ import annotations
 
+import math
+
 from typing import Any
 
 
@@ -860,6 +862,10 @@ def synthesise_psychology(R: dict) -> dict:
     dur_min = max(0.25, float(t[-1] - t[0]) / 60.0)
     face_rel = float(q.get("face_reliability", 0.5))
     has_audio = bool(R["S"].get("_has_audio", False))
+    base = R.get("base")
+    b_t0 = float(getattr(base, "t0", 0.0) or 0.0)
+    b_t1 = float(getattr(base, "t1", 0.0) or 0.0)
+    b_len_min = max(0.0, b_t1 - b_t0) / 60.0
 
     constructs_out = []
     for spec in CONSTRUCT_SPECS:
@@ -867,6 +873,13 @@ def synthesise_psychology(R: dict) -> dict:
         distinct_kinds = sorted({e.kind for e in matched})
         n_distinct = len(distinct_kinds)
         rate = len(matched) / dur_min
+        # Baseline-relative: a cue that is just as frequent in the person's own baseline window
+        # is their habit, not a change. Score the excess rate outside the baseline.
+        if b_len_min > 0.1 and dur_min - b_len_min > 0.1:
+            in_b = sum(1 for e in matched if b_t0 <= e.t0 < b_t1)
+            rate_b = in_b / b_len_min
+            rate_out = (len(matched) - in_b) / (dur_min - b_len_min)
+            rate = max(0.0, rate_out - rate_b)
 
         # Augment score with continuous domain indices where directly relevant
         bonus = 0.0
@@ -906,13 +919,16 @@ def synthesise_psychology(R: dict) -> dict:
                 bonus += 25.0
                 extra_evidence.append(f"rPPG pulse rising ({rp.get('hr_delta_bpm', 0):+.1f} BPM)")
 
-        raw_score = min(100.0, n_distinct * 18.0 + min(30.0, rate * 3.5) + bonus)
-        if raw_score < 22.0 and n_distinct < 2 and not extra_evidence:
+        evidence = n_distinct * 18.0 + min(30.0, rate * 3.5) + bonus
+        if evidence < 22.0 and n_distinct < 2 and not extra_evidence:
             continue
+        mod_rel = max(face_rel, 0.65 if has_audio else 0.0)
+        # Saturating curve (never a flat 100) scaled by how much the perception can be trusted:
+        # 36 -> ~40, 70 -> ~63, 140 -> ~86 before the reliability factor.
+        raw_score = 100.0 * (1.0 - math.exp(-evidence / 70.0)) * (0.55 + 0.45 * mod_rel)
 
         level = "elevated" if raw_score >= 60.0 else ("moderate" if raw_score >= 35.0 else "low")
         # Confidence scales with multi-cue diversity and underlying perception reliability
-        mod_rel = max(face_rel, 0.65 if has_audio else 0.0)
         conf = round(float(min(0.92, (0.28 + 0.14 * n_distinct + (0.12 if extra_evidence else 0.0)) * (0.35 + 0.65 * mod_rel))), 2)
 
         sample_ev = [f"{e.kind}@{_fmt_t(e.t0)}" for e in matched[:6]] + extra_evidence

@@ -85,6 +85,7 @@ def analyse(
     asr_cache: str | None = None,
 ) -> dict:
     prof = profile if isinstance(profile, PF.Profile) else PF.get_profile(profile)
+    SG.drop_phantom_hands(d)
     S = SG.compute(d)
     t = S["t"]
     BD.compute_body(d, S)
