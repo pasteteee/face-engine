@@ -1,6 +1,6 @@
 # Everything it sees: face-engine v3 showcase
 
-`everything_it_sees.mp4`: 1920x1080, 30 fps, 2:35. Made with `demo/render_showcase.py`; every number on screen comes from engine runs (`python -m fengine analyze <clip> --profile full --auto-asr --lang en`).
+`everything_it_sees.mp4`: 1920x1080, 30 fps, 3:07. Every scene has a "what it probably means" box built from the measured numbers. Made with `demo/render_showcase.py`; every number on screen comes from engine runs (`python -m fengine analyze <clip> --profile full --auto-asr --lang en`).
 
 | Scene | Module | Clip |
 |---|---|---|

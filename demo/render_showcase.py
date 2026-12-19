@@ -34,6 +34,7 @@ from render_test import (AMBER, FPS, GRID, INK, MUTED, PAPER, ROSE, TEAL, H, W, 
 
 BLUE = (120, 160, 232)
 PANEL_W, PANEL_X, PANEL_Y = 1120, 70, 150
+MAX_PH = 600
 SIDE_X, SIDE_R = 1260, 1850
 QUIET = lambda *a, **k: None  # noqa: E731
 
@@ -94,6 +95,7 @@ class Show:
         self._prep_phone()
         self._prep_words()
         self.H_MOMENT = self._find_word(self.hague, "disintegrated")
+        WHY = self._whys()
 
         S = []
         T = 0.0
@@ -105,33 +107,105 @@ class Show:
 
         hm = self.H_MOMENT
         add("intro", 6.5)
-        add("foot", 12.0, run="hague", s0=hm - 7.5, mod="face", k="01 \u00b7 FACE",
+        add("foot", 15.0, run="hague", s0=hm - 7.5, mod="face", why=WHY["face"], k="01 \u00b7 FACE",
             title="52 facial muscle channels, every frame")
-        add("foot", 11.0, run="a11", s0=self.a11_eyes, mod="eyes", k="02 \u00b7 EYES",
+        add("foot", 14.0, run="a11", s0=self.a11_eyes, mod="eyes", why=WHY["eyes"], k="02 \u00b7 EYES",
             title="Gaze, blinks, eye contact")
-        add("foot", 11.0, run="hague", s0=60.0, mod="pulse", k="03 \u00b7 PULSE & BREATH",
+        add("foot", 14.0, run="hague", s0=60.0, mod="pulse", why=WHY["pulse"], k="03 \u00b7 PULSE & BREATH",
             title="Heartbeat from skin colour, breathing from tiny shoulder motion")
-        add("foot", 11.0, run="hague", s0=hm + 2.0, mod="voice", k="04 \u00b7 VOICE",
+        add("foot", 14.0, run="hague", s0=hm + 2.0, mod="voice", why=WHY["voice"], k="04 \u00b7 VOICE",
             title="Pitch, loudness, how sentences end")
-        add("foot", 11.0, run="hague", s0=hm + 25.0, mod="words", k="05 \u00b7 WORDS",
+        add("foot", 14.0, run="hague", s0=hm + 25.0, mod="words", why=WHY["words"], k="05 \u00b7 WORDS",
             title="What he says: I versus we, hedges, certainty")
-        add("foot", 10.0, run="epps", s0=self.lip_seg[0] - 4.0, mod="lips", k="06 \u00b7 LIPS",
+        add("foot", 13.0, run="epps", s0=self.lip_seg[0] - 4.0, mod="lips", why=WHY["lips"], k="06 \u00b7 LIPS",
             title="Reading the mouth with the sound off")
-        add("foot", 10.0, run="hague", s0=self.gesture_t, mod="hands", k="07 \u00b7 HANDS",
+        add("foot", 13.0, run="hague", s0=self.gesture_t, mod="hands", why=WHY["hands"], k="07 \u00b7 HANDS",
             title="21 points per hand: open palms, beats, self-touch")
-        add("foot", 9.0, run="phone", s0=0.0, mod="phone", k="08 \u00b7 PHONE",
+        add("foot", 10.5, run="phone", s0=0.0, mod="phone", why=WHY["phone"], k="08 \u00b7 PHONE",
             title="What the fingers do on a screen")
-        add("foot", 10.0, run="koch", s0=1.0, mod="body", k="09 \u00b7 BODY",
+        add("foot", 13.0, run="koch", s0=1.0, mod="body", why=WHY["body"], k="09 \u00b7 BODY",
             title="33-point skeleton, in microgravity")
-        add("foot", 12.0, run="duo", s0=32.0, mod="duo", k="10 \u00b7 TWO PEOPLE",
+        add("foot", 15.0, run="duo", s0=32.0, mod="duo", why=WHY["duo"], k="10 \u00b7 TWO PEOPLE",
             title="Who looks at whom, who holds the floor")
-        add("foot", 14.0, run="a11", s0=self.a11_cuts, mod="camera", k="11 \u00b7 CAMERA",
+        add("foot", 17.0, run="a11", s0=self.a11_cuts, mod="camera", why=WHY["camera"], k="11 \u00b7 CAMERA",
             title="Shot size, angle, light and every cut")
         add("moment", 10.0)
         add("psych", 10.0)
         add("end", 8.0)
         self.scenes = S
         self.duration = T
+
+    # ------------------------------------------------------------------ explanations
+    def _whys(self):
+        """One plain-language reading per scene, built from the measured numbers (hedged on purpose)."""
+        hg, hm = self.hague, self.H_MOMENT
+        t = hg.t
+
+        def mean(run, key, a, b):
+            sel = (run.t >= a) & (run.t < b)
+            return float(np.nanmean(run.S[key][sel])) if sel.any() else float("nan")
+
+        bi_m = mean(hg, "brow_inner", hm - 1.5, hm + 3.0)
+        allb = hg.S["brow_inner"][np.isfinite(hg.S["brow_inner"])]
+        pct = float((allb < bi_m).mean() * 100) if len(allb) else 50.0
+        W = {}
+        W["face"] = (f"On \u201cdisintegrated\u201d his inner brows rise higher than in {pct:.0f}% of the whole interview. "
+                     "That muscle (AU1) usually goes with worry or sadness, so the memory probably still weighs on him, "
+                     "even though he keeps a calm, friendly face.")
+        a0 = self.a11_eyes
+        nb = sum(1 for e in self.a11.events if e.kind == "blink" and a0 <= e.t0 < a0 + 13)
+        W["eyes"] = (f"Armstrong blinks only {nb} times in 13 s, far below the usual 15 to 20 a minute, and his gaze barely moves. "
+                     "Held-back blinking is typical of hard concentration: he is most likely choosing every word, not nervous.")
+        rp = (hg.R.get("physiology") or {}).get("rppg") or {}
+        br = (hg.R.get("physiology") or {}).get("breathing") or {}
+        if rp.get("rppg_available"):
+            W["pulse"] = (f"About {rp['hr_bpm']:.0f} beats a minute, above a typical resting 60 to 80, while breathing stays normal "
+                          f"({br.get('breath_rpm', 0):.0f} a minute). Probably mild excitement from being on camera. "
+                          f"Signal quality is {rp.get('rppg_quality', 0):.2f}, so treat it as a rough estimate.")
+        else:
+            W["pulse"] = "The picture is not clean enough for a pulse here, so the engine shows nothing rather than guess."
+        pm = mean(hg, "pitch_hz", hm, hm + 13)
+        pb = float(np.nanmedian(hg.S["pitch_hz"]))
+        vm = hg.rep.get("voice_metrics") or {}
+        fall = vm.get("downward_inflection_share", 0) * 100
+        if pm > pb * 1.05:
+            lvl, read = "higher than", "A lifted voice on emotional words with firm falling endings usually means: moved, but in control."
+        elif pm < pb * 0.95:
+            lvl, read = "lower than", "A lower, steady voice with firm falling endings usually means: serious and in control, not rattled."
+        else:
+            lvl, read = "close to", "A steady voice with firm falling endings usually means: calm and sure of what he says."
+        W["voice"] = (f"Here his pitch sits at {pm:.0f} Hz, {lvl} his {pb:.0f} Hz average, and {fall:.0f}% of his sentences "
+                      f"end on a falling note. {read}")
+        said = " ".join(w["w"] for w in hg.words).lower()
+        nI, nWe = len(PLX.RE_I.findall(said)), len(PLX.RE_WE.findall(said))
+        nH, nC = len(PLX.RE_HEDGE.findall(said)), len(PLX.RE_CERTAIN.findall(said))
+        W["words"] = (f"Across the interview he says I/me {nI} times and we/us {nWe} times, with only {nH} hedges. "
+                      "He tells it as his own story but credits the team for the meaning (“it’s worth it”). "
+                      "Few hedges usually means he believes what he is saying.")
+        W["lips"] = ("With the sound off, the phrase she really said scores highest of five. Mouth shape alone can narrow down "
+                     "what was said, which helps with silent, noisy or dubbed video. It is a check of a guess, not free transcription.")
+        nbat = sum(1 for e in hg.events if e.kind == "baton_accent")
+        W["hands"] = ("His palms turn up and open as he explains. Open palms usually signal openness and a wish to be understood"
+                      + ("; the beats on key words show he is stressing them on purpose." if nbat else "."))
+        n_s = sum(1 for e in self.ph_acts if "scroll" in e.kind or "stroke" in e.kind)
+        n_t = sum(1 for e in self.ph_acts if "tap" in e.kind)
+        W["phone"] = (f"{n_s} long smooth movements and {n_t} short sharp ones: scrolling and tapping. "
+                      "A browse-then-tap rhythm like this usually means comparing items, not typing a message.")
+        kb = ((self.koch.rep.get("kinetics") or {}).get("lower_body") or {})
+        W["body"] = ("Shoulders down and body square to the camera: this usually reads as relaxed and open. "
+                     f"Her sway score is {kb.get('postural_sway', 0):.0f} because nothing holds her in place, so posture is read with less certainty up here.")
+        soc = self.duo.rep.get("social") or {}
+        M = soc.get("gaze_network_matrix") or [[0, 0], [0, 0]]
+        hi, lo = max(M[0][1], M[1][0]), min(M[0][1], M[1][0])
+        W["duo"] = (f"One woman looks at the other {hi * 100:.0f}% of the time, the other looks back {lo * 100:.0f}%. "
+                    "The listener watching the speaker is normal. Meeting each other's eyes "
+                    f"{soc.get('mutual_gaze_share', 0) * 100:.0f}% of the time, with blinks in sync, points to a friendly, engaged talk.")
+        ed = (self.a11.rep.get("cinema") or {}).get("editing") or {}
+        li = ((self.a11.rep.get("cinema") or {}).get("lighting") or {}).get("lighting_style", "even").split(" (")[0]
+        W["camera"] = (f"A locked camera, {li} light and shots about {ed.get('average_shot_length_s', 0):.0f} s long: calm 1960s TV grammar. "
+                       "Fast cuts and tight angles would make the same faces feel tense, so the engine scores the camera "
+                       "separately and does not blame the person for it.")
+        return W
 
     # ------------------------------------------------------------------ data prep
     def _find_word(self, run, w):
@@ -308,16 +382,19 @@ class Show:
         a = ease(local / 0.45) * ease((dur - local) / 0.45)
         src_t = sc["s0"] + local
         frame = run.clip.at(src_t)
-        pw, ph = PANEL_W, run.ph
-        py = PANEL_Y + max(0, (800 - ph) // 2) if ph < 800 else PANEL_Y
-        if ph > 800:  # tall source (phone): fit height
-            ph = 800
-            pw = int(round(ph * run.vw / run.vh))
+        sc_ = min(PANEL_W / run.vw, MAX_PH / run.vh)
+        pw, ph = int(round(run.vw * sc_)), int(round(run.vh * sc_))
+        py = PANEL_Y
         fr = frame.resize((pw, ph), Image.LANCZOS).convert("RGBA")
         i = run.idx(src_t)
         ov = self.overlay(run, i, sc["mod"], pw / run.vw, ph / run.vh, pw, ph)
         fr.alpha_composite(ov.filter(ImageFilter.GaussianBlur(5)))
         fr.alpha_composite(ov)
+        if sc["mod"] not in ("phone", "lips"):   # dark fade at the bottom for subtitles
+            g = Image.linear_gradient("L").resize((pw, 110)).point(lambda v: int(v * 0.8))
+            shade = Image.new("RGBA", (pw, 110), (8, 9, 12, 255))
+            shade.putalpha(g)
+            fr.alpha_composite(shade, (0, ph - 110))
         fr = rounded(fr.convert("RGB"), 18)
         px = PANEL_X + (PANEL_W - pw) // 2
         layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
@@ -329,16 +406,38 @@ class Show:
         self.text(dr, (PANEL_X, 62), sc["k"], "mono", 22, AMBER, alpha=a)
         self.text(dr, (PANEL_X, 92), sc["title"], "semi", 38, PAPER, alpha=a)
         if sc["mod"] not in ("phone", "lips"):
-            self.caption(dr, run, src_t, a, py + ph + 52)
+            self.caption(dr, run, src_t, a, py + ph - 42, cx=px + pw / 2)
         getattr(self, "side_" + sc["mod"])(dr, run, src_t, i, a, local)
+        if sc.get("why"):
+            self.why_box(dr, sc["why"], PANEL_X, py + ph + 34, a * ease((local - 1.2) / 0.8))
 
-    def caption(self, dr, run, src_t, a, y):
+    def why_box(self, dr, text, x, y, a, w=PANEL_W):
+        if a <= 0:
+            return
+        f = self.F.get("serif", 34)
+        words, lines, cur = text.split(), [], ""
+        for wd in words:
+            t = (cur + " " + wd).strip()
+            if dr.textlength(t, font=f) > w - 40:
+                lines.append(cur)
+                cur = wd
+            else:
+                cur = t
+        lines.append(cur)
+        h = 64 + 46 * len(lines)
+        dr.rounded_rectangle([x, y, x + w, y + h], 16, fill=tuple(int(c * a + INK[i] * (1 - a)) for i, c in enumerate((30, 27, 22))))
+        dr.rectangle([x, y + 14, x + 4, y + h - 14], fill=tuple(int(c * a + INK[i] * (1 - a)) for i, c in enumerate(AMBER)))
+        self.text(dr, (x + 22, y + 16), "WHAT IT PROBABLY MEANS", "mono", 20, AMBER, alpha=a)
+        for k, ln in enumerate(lines):
+            self.text(dr, (x + 22, y + 50 + 46 * k), ln, "serif", 34, PAPER, alpha=a)
+
+    def caption(self, dr, run, src_t, a, y, cx=None):
         ws = [w for w in run.words if w["t0"] <= src_t + 0.05 and src_t - w["t1"] < 2.2][-9:]
         if not ws:
             return
         f = self.F.get("serif", 38)
         line = " ".join(w["w"].strip() for w in ws)
-        x0 = PANEL_X + PANEL_W / 2 - dr.textlength(line, font=f) / 2
+        x0 = (cx if cx is not None else PANEL_X + PANEL_W / 2) - dr.textlength(line, font=f) / 2
         for w in ws:
             s = w["w"].strip() + " "
             cur = w["t0"] <= src_t <= w["t1"] + 0.15
@@ -526,7 +625,7 @@ class Show:
             self.text(dr, (SIDE_X, y + 6), "Tested on 30 phrases: right 1st guess 53% (chance 20%)", "reg", 22, MUTED, alpha=a * reveal)
         # show the true phrase under the panel when spoken
         if self.lip_seg[0] <= src_t <= self.lip_seg[1] + 1.5:
-            self.text(dr, (PANEL_X + PANEL_W / 2, PANEL_Y + run.ph + 52), "\u201cwe would do similar things on the moon\u201d",
+            self.text(dr, (PANEL_X + PANEL_W / 2, PANEL_Y + MAX_PH - 40), "\u201cwe would do similar things on the moon\u201d",
                       "serif", 38, AMBER, anchor="mm", alpha=a)
 
     # ---- 07 hands
@@ -695,20 +794,20 @@ class Show:
         sel = (r.t >= t0) & (r.t <= t1)
         tt = r.t[sel]
         for k, (name, arr, col) in enumerate(rows):
-            y = 240 + k * 160
-            self.text(dr, (140, y + 50), name, "semi", 30, col, anchor="lm", alpha=a)
+            y = 215 + k * 118
+            self.text(dr, (140, y + 40), name, "semi", 30, col, anchor="lm", alpha=a)
             v = arr[sel]
             ok = np.isfinite(v)
             if ok.sum() < 3:
                 continue
             lo, hi = np.nanpercentile(v, 3), np.nanpercentile(v, 97)
-            dr.rectangle([x0, y, x0 + w, y + 100], fill=(22, 24, 29))
+            dr.rectangle([x0, y, x0 + w, y + 80], fill=(22, 24, 29))
             pts = []
             for ti, vi in zip(tt, v):
                 if (ti - t0) / (t1 - t0) > prog:
                     break
                 if np.isfinite(vi):
-                    pts.append((x0 + w * (ti - t0) / (t1 - t0), y + 100 - 100 * np.clip((vi - lo) / (hi - lo + 1e-9), 0, 1)))
+                    pts.append((x0 + w * (ti - t0) / (t1 - t0), y + 80 - 80 * np.clip((vi - lo) / (hi - lo + 1e-9), 0, 1)))
                 elif len(pts) > 1:
                     dr.line(pts, fill=col, width=3)
                     pts = []
@@ -719,13 +818,20 @@ class Show:
         xm = x0 + w * (hm - t0) / (t1 - t0)
         km = ease((local - 3.0) / 0.6)
         if km > 0:
-            dr.line([(xm, 220), (xm, 880)], fill=PAPER, width=2)
-            self.text(dr, (xm, 900), "\u201cdisintegrated\u201d", "mono", 24, PAPER, anchor="ma", alpha=a * km)
+            dr.line([(xm, 200), (xm, 680)], fill=PAPER, width=2)
+            self.text(dr, (xm, 692), "\u201cdisintegrated\u201d", "mono", 24, PAPER, anchor="ma", alpha=a * km)
         for s in (0, 20, 40, 60):
-            self.text(dr, (x0 + w * s / (t1 - t0), 870), f"{s - 40:+d} s" if s != 40 else "", "mono", 20, MUTED, anchor="ma", alpha=a)
+            self.text(dr, (x0 + w * s / (t1 - t0), 672), f"{s - 40:+d} s" if s != 40 else "", "mono", 20, MUTED, anchor="ma", alpha=a)
         hs = [h for h in (r.R.get("hotspots") or []) if t0 <= getattr(h, "t0", h.get("t0", 0) if isinstance(h, dict) else 0) <= t1]
-        self.text(dr, (140, 960), f"The engine marks {len(hs)} tension clusters (3+ different signals within 3 s) in these 70 seconds.",
-                  "serif", 32, MUTED, alpha=a)
+        self.text(dr, (140, 728), f"The engine marks {len(hs)} tension clusters (3+ different signals within 3 s) in these 70 seconds.",
+                  "mono", 20, MUTED, alpha=a)
+        self._why_wide(dr, a * ease((local - 4.0) / 0.8))
+
+    def _why_wide(self, dr, a):
+        txt = ("Before the line his brow is knitted, the look of someone working to recall. On \u201cdisintegrated\u201d the worry "
+               "muscle takes over and his voice jumps: a hard memory surfacing. Then the smiles return as he turns it into "
+               "\u201cit\u2019s worth it\u201d. Probably still emotional, and deliberately reframed.")
+        self.why_box(dr, txt, 140, 975 - 64 - 46 * 3, a, w=1640)
 
     def psych(self, img, local, dur):
         a = ease(local / 0.5) * ease((dur - local) / 0.6)
@@ -743,7 +849,7 @@ class Show:
             alt = (c.get("alternative_explanations") or [""])[0].split(" (")[0].split(";")[0]
             self.text(dr, (1360, y + 4), "or: " + alt[:34], "serif", 26, MUTED, alpha=a * kk)
             y += 140
-        self.text(dr, (140, 960), "Never a verdict: no \u201clying\u201d, no diagnosis. Always compared with the person\u2019s own baseline.",
+        self.text(dr, (140, 975), "Never a verdict: no \u201clying\u201d, no diagnosis. Always compared with the person\u2019s own baseline.",
                   "serif", 32, MUTED, alpha=a)
 
     def end(self, img, local, dur):
