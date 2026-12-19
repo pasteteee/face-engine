@@ -98,6 +98,51 @@ def head_angles(mat: np.ndarray) -> np.ndarray:
     return np.stack([yaw, pitch, roll], 1)
 
 
+def drop_phantom_hands(d: dict) -> int:
+    """Remove hand detections that are really the face itself.
+
+    On low-res / broadcast footage the palm detector sometimes fires on a face (skin blob with
+    nose/mouth "knuckles"), which fakes face-touch and self-soothing events. A detection is a
+    phantom when (almost all of its 21 landmarks sit inside the face box, or it is a tiny blob
+    next to the face such as an ear) AND no pose wrist is near it (a real hand on the face has a wrist/forearm below or beside the face).
+    Modifies d["hands"] in place (idempotent); returns how many detections were dropped.
+    """
+    if d.get("_phantom_hands_checked"):
+        return 0
+    hands, face, pose = d["hands"], d["face"], d.get("pose")
+    dropped = 0
+    for i in range(len(hands)):
+        f = face[i]
+        if np.isnan(f[0, 0]):
+            continue
+        x0, y0 = np.nanmin(f[:, 0]), np.nanmin(f[:, 1])
+        x1, y1 = np.nanmax(f[:, 0]), np.nanmax(f[:, 1])
+        fh = max(1.0, y1 - y0)
+        mx, my = 0.05 * (x1 - x0), 0.05 * fh
+        for j in range(hands.shape[1]):
+            h = hands[i, j]
+            if np.isnan(h[0, 0]):
+                continue
+            inside = ((h[:, 0] >= x0 - mx) & (h[:, 0] <= x1 + mx) & (h[:, 1] >= y0 - my) & (h[:, 1] <= y1 + my)).mean()
+            # an ear, collar or hair blob: far too small for a real hand at this face size
+            span = max(np.ptp(h[:, 0]), np.ptp(h[:, 1]))
+            near = np.linalg.norm(h[:, :2].mean(0) - [(x0 + x1) / 2, (y0 + y1) / 2]) < 1.0 * fh
+            if inside < 0.85 and not (near and span < 0.45 * fh):
+                continue
+            wrist_near = False
+            if pose is not None:
+                for wi in (15, 16):
+                    w = pose[i, wi]
+                    if not np.isnan(w[0]) and w[3] > 0.3 and np.linalg.norm(h[0, :2] - w[:2]) < 0.8 * fh:
+                        wrist_near = True
+            if not wrist_near:
+                hands[i, j] = np.nan
+                dropped += 1
+    d["_phantom_hands_checked"] = True
+    d["_phantom_hands_dropped"] = dropped
+    return dropped
+
+
 def assign_hand_sides(d: dict) -> np.ndarray:
     """Return hands as (N,2,21,3) with index 0 = subject's left hand, 1 = right, using pose wrists
     (more reliable than the handedness classifier on non-selfie footage)."""

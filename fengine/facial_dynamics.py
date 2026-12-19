@@ -7,7 +7,7 @@ import warnings
 
 import numpy as np
 
-from .events import Event, runs, smooth
+from .events import Event, runs, smooth, talking_mask
 from .extract import BS
 
 
@@ -80,9 +80,14 @@ def analyse_facial_dynamics(d: dict, S: dict, base=None) -> tuple[list[Event], d
         mad = max(floor, float(np.nanmedian(np.abs(arr[ok] - med)) * 1.4826))
         z = smooth((arr - med) / mad, max(2, int(fps * 0.15)))
         z[cut] = np.nan
-        hot = (np.nan_to_num(z) > 3.2) & (np.nan_to_num(arr) > absmin)
+        # mouth AUs move with every syllable: while talking demand a much stronger, longer change
+        talk = talking_mask(S) if kind in ("au10_disgust_lip", "au23_lip_tighten", "au36_tongue_cheek") else np.zeros(len(t), bool)
+        zthr = np.where(talk, 5.0, 3.2)
+        hot = (np.nan_to_num(z) > zthr) & (np.nan_to_num(arr) > absmin)
+        if kind == "au10_disgust_lip" and "smile" in S:
+            hot &= ~(np.nan_to_num(S["smile"]) > 0.35)   # a broad smile lifts the upper lip too
         for a, b_i in runs(hot):
-            if t[b_i - 1] - t[a] >= 0.25:
+            if t[b_i - 1] - t[a] >= (0.45 if talk[a:b_i].mean() > 0.5 else 0.25):
                 ev.append(Event(kind, float(t[a]), float(t[b_i - 1]), round(float(np.nanmax(z[a:b_i])), 2)))
 
     # ---- 2. Temporal Expression Architecture (Onset / Apex / Offset) ----

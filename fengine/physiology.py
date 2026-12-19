@@ -168,7 +168,7 @@ def analyse_rppg_and_flushing(S: dict, base=None) -> tuple[list[Event], dict]:
                                     {"delta_a": round(float(np.nanmax(red[a:b] - base.med["face_redness"])), 1)}))
 
     # Strict rPPG quality gating
-    if fps < 15.0 or dur < 8.0 or med_px < 100 or ok.mean() < 0.7 or not luma_stable:
+    if fps < 14.5 or dur < 8.0 or med_px < 100 or ok.mean() < 0.7 or not luma_stable:
         out["reason"] = "requires >=15fps, >=8s, face>=100px, steady lighting"
         return ev, out
 
@@ -190,6 +190,8 @@ def analyse_rppg_and_flushing(S: dict, base=None) -> tuple[list[Event], dict]:
     if pulse is None:
         out["reason"] = "bandpass failed"
         return ev, out
+    if len(pulse) == N:
+        S["pulse_wave"] = np.where(ok, pulse, np.nan)   # exposed for overlays / LLM tools
 
     # Spectral peak + SNR (signal power within +-0.15 Hz of peak vs total band power)
     w_hann = np.hanning(len(pulse))

@@ -452,3 +452,62 @@ def test_v3_facial_dynamics_kinetics_social_liwc_and_cinema():
     assert cn_m["lighting"]["lighting_style"] == "high-contrast / chiaroscuro"
 
 
+
+
+def _face_box_pts(x0, y0, x1, y1, n=478):
+    rng = np.random.default_rng(0)
+    pts = np.zeros((n, 3), np.float32)
+    pts[:, 0] = rng.uniform(x0, x1, n)
+    pts[:, 1] = rng.uniform(y0, y1, n)
+    return pts
+
+
+def test_phantom_hand_on_face_is_dropped_real_hand_kept():
+    N = 3
+    face = np.stack([_face_box_pts(100, 100, 200, 220)] * N)
+    hands = np.full((N, 2, 21, 3), np.nan, np.float32)
+    pose = np.full((N, 33, 4), np.nan, np.float32)
+    rng = np.random.default_rng(1)
+    # frame 0: "hand" entirely inside the face, no wrist near -> phantom
+    hands[0, 0, :, 0] = rng.uniform(120, 180, 21); hands[0, 0, :, 1] = rng.uniform(140, 200, 21)
+    # frame 1: tiny blob at the ear, no wrist -> phantom
+    hands[1, 0, :, 0] = rng.uniform(200, 215, 21); hands[1, 0, :, 1] = rng.uniform(140, 160, 21)
+    # frame 2: real hand on the mouth, wrist on the chest (pose wrist visible near it) -> kept
+    hands[2, 0, :, 0] = rng.uniform(120, 180, 21); hands[2, 0, :, 1] = rng.uniform(170, 300, 21)
+    hands[2, 0, 0] = [150, 300, 0]
+    pose[2, 15] = [152, 305, 0, 0.9]
+    d = {"hands": hands, "face": face, "pose": pose}
+    assert SG.drop_phantom_hands(d) == 2
+    assert np.isnan(d["hands"][0, 0, 0, 0]) and np.isnan(d["hands"][1, 0, 0, 0])
+    assert np.isfinite(d["hands"][2, 0, 0, 0])
+    assert SG.drop_phantom_hands(d) == 0  # idempotent
+
+
+def test_whisper_falls_back_to_cached_english_model():
+    tried = []
+
+    class FakeModel:
+        def __init__(self, name, **kw):
+            tried.append(name)
+            if name != "base.en":
+                raise OSError("not cached")
+
+    m = TR._load_whisper(FakeModel, "base", None, log=lambda *_: None)
+    assert isinstance(m, FakeModel) and tried == ["base", "base.en"]
+    tried.clear()
+    TR._load_whisper(FakeModel, "base", "en", log=lambda *_: None)
+    assert tried == ["base.en"]
+
+
+def test_shot_cuts_use_frame_change_not_face_hops():
+    n = 100
+    t = np.arange(n) / 10.0
+    fh = np.full(n, 100.0)
+    fh[::7] = 40.0                      # tracked face hops between people: not cuts
+    S = {"t": t, "face_h": fh, "face_present": np.ones(n), "_face_c": np.zeros((n, 2))}
+    scene = np.zeros((n, 6), np.float32)
+    scene[:, 0] = 100 + np.random.default_rng(0).normal(0, 0.3, n)
+    scene[50:, 0] += 30                 # one real cut at frame 50
+    scene[:, 1], scene[:, 2] = 40, 5
+    cut = BD.shot_cuts(S, scene)
+    assert list(np.where(cut)[0]) == [50]

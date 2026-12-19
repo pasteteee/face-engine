@@ -26,6 +26,24 @@ QUESTION_START_RE = re.compile(
 )
 
 
+def _load_whisper(WhisperModel, model_size: str, lang: str | None, log=print):
+    """English speech: prefer the smaller-and-better `.en` model; otherwise fall back to whichever
+    variant is already cached, so offline runs (HF_HUB_OFFLINE=1) do not silently lose the transcript."""
+    names = [model_size]
+    if not model_size.endswith(".en") and (lang or "en").lower().startswith("en"):
+        names = [model_size + ".en", model_size] if lang else [model_size, model_size + ".en"]
+    err = None
+    for name in names:
+        try:
+            m = WhisperModel(name, device="cpu", compute_type="int8")
+            if name != model_size:
+                log(f"ASR: using cached whisper '{name}'")
+            return m
+        except Exception as exc:  # not cached / offline: try the next variant
+            err = exc
+    raise err
+
+
 def transcribe(video: str, model_size: str = "base", lang: str | None = None,
                cache_path: str | None = None, log=print) -> list[dict]:
     """Run faster-whisper with word timestamps and return [{t0, t1, text, words:[{w,t0,t1}]}]."""
@@ -43,7 +61,7 @@ def transcribe(video: str, model_size: str = "base", lang: str | None = None,
         if audio is None:
             log("No audio track found for ASR; continuing without transcript")
             return []
-        model = WhisperModel(model_size, device="cpu", compute_type="int8")
+        model = _load_whisper(WhisperModel, model_size, lang, log)
         segs_iter, info = model.transcribe(audio, language=lang, word_timestamps=True, vad_filter=True)
         out = []
         for seg in segs_iter:
