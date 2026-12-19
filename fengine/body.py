@@ -17,8 +17,12 @@ from .events import Event, runs, smooth
 WRIST, INDEX_MCP, PINKY_MCP = 0, 5, 17
 
 
-def shot_cuts(S: dict) -> np.ndarray:
-    """Bool per frame: a camera cut or jump happened at this frame (face jumps in size or place)."""
+def shot_cuts(S: dict, scene: np.ndarray | None = None) -> np.ndarray:
+    """Bool per frame: a camera cut happened at this frame.
+
+    Face jumps alone over-count on multi-person footage (the tracked face can hop between people in
+    a wide shot), so when per-frame scene metrics exist the cut is read from a whole-frame jump in
+    brightness / contrast / colour instead; face jumps are the fallback. Cuts closer than 0.5 s merge."""
     fh = S["face_h"]
     t = S["t"]
     cut = np.zeros(len(t), bool)
@@ -45,6 +49,20 @@ def shot_cuts(S: dict) -> np.ndarray:
     cut[1:] = np.nan_to_num(ratio) > 0.18
     cut[1:] |= np.nan_to_num(jump) > 0.45
     cut |= reappear
+    if scene is not None and len(scene) == len(t) and np.isfinite(scene[:, :3]).all() and np.std(scene[:, 0]) > 0:
+        # whole-frame brightness / contrast / colour jump: far more reliable than face jumps
+        sig = scene[:, :3].astype(np.float64)
+        dif = np.abs(np.diff(sig, axis=0))
+        z = dif / (np.median(dif, axis=0) + 0.25)
+        cut = np.zeros(len(t), bool)
+        cut[1:] = (z.max(axis=1) > 25.0) | (dif[:, 0] > 10.0)
+    # merge cuts closer than 0.5 s (one edit can touch two sampled frames)
+    last = -1e9
+    for i in np.where(cut)[0]:
+        if t[i] - last < 0.5:
+            cut[i] = False
+        else:
+            last = t[i]
     return cut
 
 
@@ -136,7 +154,7 @@ def compute_body(d: dict, S: dict) -> dict:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         S["hand_face_dist"] = np.nanmin(dist, 1)
-    S["_cut"] = shot_cuts(S)
+    S["_cut"] = shot_cuts(S, d.get("scene_metrics"))
     return S
 
 

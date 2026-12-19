@@ -423,6 +423,8 @@ def extract(video: str, out: str, cfg: ExtractConfig | None = None, model_dir: s
 
     face_full = vision.FaceLandmarker.create_from_options(opts_face(max(1, cfg.max_faces)))
     face_crop = vision.FaceLandmarker.create_from_options(opts_face(1))
+    face_extra = [vision.FaceLandmarker.create_from_options(opts_face(1))
+                  for _ in range(max(0, min(2, cfg.max_faces - 1)))] if cfg.face_crop else []
     hands = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
         base_options=_make_base_options(os.path.join(model_dir, "hand_landmarker.task"), cfg.delegate),
         running_mode=VM, num_hands=cfg.num_hands, min_hand_detection_confidence=0.3,
@@ -441,7 +443,9 @@ def extract(video: str, out: str, cfg: ExtractConfig | None = None, model_dir: s
     W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     nframes = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    step = max(1, int(round(src_fps / cfg.max_fps)))
+    # floor, not round: the achieved rate must not drop below max_fps (59.94/15 rounded to 4 gave
+    # 14.98 fps and silently disabled every >=15 fps analysis such as rPPG)
+    step = max(1, int(src_fps // cfg.max_fps))
     if cfg.start:
         cap.set(cv2.CAP_PROP_POS_MSEC, cfg.start * 1000)
 
@@ -532,6 +536,42 @@ def extract(video: str, out: str, cfg: ExtractConfig | None = None, model_dir: s
                                 det_from_crop.append(True)
                 if crop_called:
                     break  # face_crop runs in VIDEO mode: one call per timestamp
+
+        # Second person: the full-frame detector often finds only the biggest face in a two-shot.
+        # Look for a face at every other pose head that no detected face covers (own landmarker
+        # per extra person: VIDEO mode needs strictly increasing timestamps per instance).
+        if cfg.face_crop and det_boxes and frame_poses and face_extra:
+            used = 0
+            for p_arr in frame_poses:
+                if used >= len(face_extra) or len(det_boxes) >= cfg.max_faces:
+                    break
+                if not (p_arr[0, 3] > 0.5 and p_arr[7, 3] > 0.3 and p_arr[8, 3] > 0.3):
+                    continue
+                nx, ny = float(p_arr[0, 0]), float(p_arr[0, 1])
+                if any(b[0] - 0.3 * (b[2] - b[0]) <= nx <= b[2] + 0.3 * (b[2] - b[0]) and
+                       b[1] - 0.3 * (b[3] - b[1]) <= ny <= b[3] + 0.3 * (b[3] - b[1]) for b in det_boxes):
+                    continue
+                hw = float(np.linalg.norm(p_arr[7, :2] - p_arr[8, :2]))
+                if hw <= 10:
+                    continue
+                half = hw * 1.45
+                ax0, ay0 = int(max(0, nx - half)), int(max(0, ny - half))
+                ax1, ay1 = int(min(W, nx + half)), int(min(H, ny + half))
+                if ax1 - ax0 <= 16 or ay1 - ay0 <= 16:
+                    continue
+                scale = (cfg.crop_target_px * 2.0) / max(ax1 - ax0, ay1 - ay0)
+                crop = cv2.resize(rgb[ay0:ay1, ax0:ax1], None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+                rc = face_extra[used].detect_for_video(
+                    mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(crop)), ts)
+                used += 1
+                if rc.face_landmarks:
+                    pts = np.array([[ax0 + p.x * crop.shape[1] / scale, ay0 + p.y * crop.shape[0] / scale,
+                                     p.z * crop.shape[1] / scale] for p in rc.face_landmarks[0]], np.float32)
+                    det_pts.append(pts)
+                    det_bs.append(np.array([c.score for c in rc.face_blendshapes[0]], np.float32))
+                    det_mat.append(np.array(rc.facial_transformation_matrixes[0], np.float32))
+                    det_boxes.append(_bbox(pts)); det_sigs.append(_face_signature(rgb, pts))
+                    det_from_crop.append(True)
 
         pids = tracker.assign(k, det_boxes, det_sigs)
         fmap: dict[int, tuple] = {}

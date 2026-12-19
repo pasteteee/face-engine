@@ -497,3 +497,17 @@ def test_whisper_falls_back_to_cached_english_model():
     tried.clear()
     TR._load_whisper(FakeModel, "base", "en", log=lambda *_: None)
     assert tried == ["base.en"]
+
+
+def test_shot_cuts_use_frame_change_not_face_hops():
+    n = 100
+    t = np.arange(n) / 10.0
+    fh = np.full(n, 100.0)
+    fh[::7] = 40.0                      # tracked face hops between people: not cuts
+    S = {"t": t, "face_h": fh, "face_present": np.ones(n), "_face_c": np.zeros((n, 2))}
+    scene = np.zeros((n, 6), np.float32)
+    scene[:, 0] = 100 + np.random.default_rng(0).normal(0, 0.3, n)
+    scene[50:, 0] += 30                 # one real cut at frame 50
+    scene[:, 1], scene[:, 2] = 40, 5
+    cut = BD.shot_cuts(S, scene)
+    assert list(np.where(cut)[0]) == [50]
